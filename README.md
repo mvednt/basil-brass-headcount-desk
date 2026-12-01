@@ -402,6 +402,12 @@ Stated plainly rather than buried.
   compare-and-swap claim yielding exactly one winner, and the clock upsert behaving as on SQLite.
   What is **not** yet verified is the application running end to end against it — that needs
   `BB_DATABASE_URL` set on the deployment.
+- **Seeding the demo all the way to close times out on the deployed Hobby plan.** Playing the
+  whole scenario and advancing a 120-minute window is several hundred sequential round trips to
+  Postgres, which exceeds Vercel's 60-second function limit. `POST /api/demo/seed` with
+  `runToClose: false` works fine, and the desk's own time controls then drive it forward in
+  bounded steps — each request does a little work and returns. Locally there is no such limit:
+  `npm run seed` runs the whole thing to the host report in well under a second.
 - **Live email and the live model path remain unexercised** — see the two entries above. Those are
   the only paths in the system that have never run against the real provider.
 - **Dietary attribution is conservative.** "Vegan, and my husband is gluten free" attributes the
