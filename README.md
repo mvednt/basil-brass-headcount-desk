@@ -316,27 +316,47 @@ interpretation error becomes a clarification or a zero-seat closeout rather than
 
 ## Deployment
 
+Live: **https://basil-brass-headcount-desk-l7bpquzoq-the-pitlane-store-vercel.vercel.app**
+Source: **https://github.com/mvednt/basil-brass-headcount-desk**
+
 The local demo uses `node:sqlite` (a Node builtin — no native compilation, nothing to install).
 Vercel's filesystem is ephemeral, so the deployed app uses Postgres via Supabase. Both sit behind
 one `Db` interface with one shared DDL; the workflow engine is written once and does not branch on
 the engine.
 
-```bash
-# 1. Push to GitHub, then import the repo in Vercel.
-# 2. Set these environment variables in the Vercel project:
-BB_DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres
-BB_MAIL_TRANSPORT=simulated
-BB_MODEL_PROVIDER=deterministic
-CRON_SECRET=<any long random string>
-```
+### What is provisioned
 
-Use the **pooled** Supabase connection string (port 6543). The driver issues no named prepared
-statements, so transaction-mode pooling is safe. The schema is created on first request — every
-statement is `IF NOT EXISTS`, so migration is idempotent and needs no separate step.
+- **Vercel project** `basil-brass-headcount-desk`, connected to the GitHub repo, so a push to
+  `main` redeploys.
+- **Supabase**: the tables live in a dedicated `headcount` schema inside an existing project
+  rather than in `public`, because the table names here (`events`, `guests`, `jobs`, `outbox`)
+  are generic enough to collide with an unrelated project sharing the instance. Verified on a live
+  Postgres 17 instance: 11 tables created in `headcount`, **0 collisions in `public`**.
 
-**Scheduling, honestly.** `vercel.json` registers a daily cron, because Vercel's Hobby plan caps
-cron frequency at once per day — far too coarse for a 15- or 30-minute reminder gap. Three things
-drive the same idempotent `tick`:
+### Environment variables
+
+**No API key is required.** The deployed app runs the full workflow keyless. Only the database URL
+is needed for data to survive between requests.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `BB_DATABASE_URL` | **yes, for persistence** | Supabase **pooled** connection string, port 6543. Without it the app falls back to `/tmp` and says on screen that storage is not durable. |
+| `BB_PG_SCHEMA` | no (`headcount`) | Already set. |
+| `BB_MAIL_TRANSPORT` | no (`simulated`) | Already set. Nothing can send real mail in this mode. |
+| `BB_MODEL_PROVIDER` | no (`deterministic`) | Already set. Pattern interpreter only. |
+| `CRON_SECRET` | no | If set, the cron endpoint requires a matching bearer token. |
+| `BB_ANTHROPIC_API_KEY` | **optional** | Only to enable the model path for replies the patterns cannot support. Everything still works without it. |
+| `BB_RESEND_API_KEY` + `BB_RESEND_INBOUND_SECRET` | **optional** | Only to send and receive real email. Set `BB_ALLOWED_TEST_RECIPIENTS` alongside them. |
+
+The pooled string is required because the driver runs in a serverless function. It issues no named
+prepared statements, so transaction-mode pooling is safe. The schema is created on first request —
+every statement is `IF NOT EXISTS`, so migration is idempotent and needs no separate step.
+
+### Scheduling, honestly
+
+`vercel.json` registers a daily cron, because Vercel's Hobby plan caps cron frequency at once per
+day — far too coarse for a 15- or 30-minute reminder gap. Three things drive the same idempotent
+`tick`:
 
 1. the desk's heartbeat while someone has it open (every 5s),
 2. opportunistic ticks on API requests,
@@ -350,8 +370,6 @@ standalone loop that does the same thing.
 All three can overlap safely: due work is claimed with an atomic compare-and-swap, claims expire,
 and every effect is keyed.
 
----
-
 ## Known limitations
 
 Stated plainly rather than buried.
@@ -364,8 +382,15 @@ Stated plainly rather than buried.
   has been made. A stub success is never treated as evidence the live provider works, and the
   interpretation source is recorded as `stub` so the two cannot be confused.
 - **SMTP/Mailpit is unverified.** Implemented via nodemailer; not exercised.
-- **The Postgres driver has not been run against a live Supabase instance** at the time of writing.
-  The DDL is dialect-neutral and the driver is small, but this is untested until deployed.
+- **The Postgres path is partly verified.** The schema and the portability-critical semantics were
+  exercised against a live Supabase Postgres 17 instance: 11 tables created in the `headcount`
+  schema, 0 collisions in `public`, a duplicate idempotency key collapsing to one row, a
+  compare-and-swap claim yielding exactly one winner, and the clock upsert behaving as on SQLite.
+  What is **not** yet verified is the application running end to end against it — that needs
+  `BB_DATABASE_URL` set on the deployment.
+- **The deployment is behind Vercel Deployment Protection** (team SSO) at the time of writing, so
+  the public URL asks for a Vercel login. Turning that off is a deliberate access-control change
+  for the account owner to make.
 - **Dietary attribution is conservative.** "Vegan, and my husband is gluten free" attributes the
   gluten-free requirement to the companion but leaves the vegan one unattributed, because nothing in
   the sentence says whose it is. Unattributed requirements are counted as unknown and surfaced
