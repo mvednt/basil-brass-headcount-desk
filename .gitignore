@@ -1,0 +1,28 @@
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Durable local store + uploaded workbooks (demo data, regenerate with npm run reset)
+data/
+!data/.gitkeep
+
+# Generated fixtures
+fixtures/generated/
+
+# Secrets
+.env
+.env.local
+.env*.local
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+coverage/
+
+.DS_Store
+*.log

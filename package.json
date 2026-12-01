@@ -1,0 +1,51 @@
+{
+  "name": "basil-brass-headcount-desk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Basil & Brass Headcount Desk — Excel in, natural-language email replies, verified host report.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "pretest": "tsx scripts/make-fixtures.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "fixtures": "tsx scripts/make-fixtures.ts",
+    "seed": "tsx scripts/seed-demo.ts",
+    "reset": "tsx scripts/reset-db.ts",
+    "worker": "tsx scripts/worker.ts",
+    "demo": "tsx scripts/reset-db.ts && tsx scripts/make-fixtures.ts && next dev"
+  },
+  "dependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "exceljs": "^4.4.0",
+    "next": "^15.5.4",
+    "nodemailer": "^10.6.2",
+    "pg": "^8.16.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.50.1",
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/node": "^22.15.3",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.26.0",
+    "eslint-config-next": "^15.5.4",
+    "tailwindcss": "^4.1.13",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^3.1.2"
+  },
+  "engines": {
+    "node": ">=23.4.0"
+  }
+}

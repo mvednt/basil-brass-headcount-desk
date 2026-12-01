@@ -1,0 +1,67 @@
+import type { Db } from "./driver";
+import { SCHEMA_SQL } from "./schema";
+import { createSqliteDb } from "./sqlite-driver";
+import { createPostgresDb } from "./pg-driver";
+
+export type { Db } from "./driver";
+export { toBool, toNum, toNumOrNull } from "./driver";
+
+/**
+ * Chooses the driver from the environment.
+ *
+ * A Postgres URL (Supabase on Vercel) wins when present; otherwise the local
+ * SQLite file. Nothing else in the codebase branches on the engine.
+ */
+function resolveTarget(): { kind: "postgres"; url: string } | { kind: "sqlite"; path: string } {
+  const url =
+    process.env.BB_DATABASE_URL ??
+    process.env.POSTGRES_URL ??
+    process.env.DATABASE_URL ??
+    "";
+  if (url.startsWith("postgres://") || url.startsWith("postgresql://")) {
+    return { kind: "postgres", url };
+  }
+  return { kind: "sqlite", path: process.env.BB_DB_PATH ?? "./data/headcount.db" };
+}
+
+type DbGlobal = { __bbDb?: Promise<Db> };
+
+/**
+ * Process-wide singleton.
+ *
+ * Stored on globalThis because Next.js re-evaluates server modules on hot
+ * reload, and a fresh pool (or a second SQLite handle) per reload would leak
+ * connections and defeat the busy_timeout.
+ */
+export function getDb(): Promise<Db> {
+  const g = globalThis as DbGlobal;
+  if (!g.__bbDb) {
+    g.__bbDb = (async () => {
+      const target = resolveTarget();
+      const db =
+        target.kind === "postgres"
+          ? await createPostgresDb(target.url)
+          : createSqliteDb(target.path);
+      await migrate(db);
+      return db;
+    })();
+  }
+  return g.__bbDb;
+}
+
+/**
+ * Idempotent. Every statement in SCHEMA_SQL is IF NOT EXISTS, so this is safe
+ * to run on every cold start — which is how the Vercel deployment migrates.
+ *
+ * Both drivers accept the whole multi-statement script in one call.
+ */
+export async function migrate(db: Db): Promise<void> {
+  await db.exec(SCHEMA_SQL);
+}
+
+/** Used by tests: a fully migrated, isolated in-memory database. */
+export async function createTestDb(): Promise<Db> {
+  const db = createSqliteDb(":memory:");
+  await migrate(db);
+  return db;
+}

@@ -1,0 +1,342 @@
+@import "tailwindcss";
+
+/*
+ * Basil & Brass Headcount Desk
+ *
+ * A restrained hospitality operations tool, per the brief: warm ivory paper,
+ * ink text, basil green for what is confirmed, muted brass for what needs a
+ * decision. No gradients, no chat affordances, no oversized metric cards.
+ *
+ * Colour is load-bearing here, so the three chromatic status hues were run
+ * through the data-viz palette validator against the paper surface rather
+ * than eyeballed:
+ *
+ *   basil #1b6b3a · brass #b3761a · clay #a33224
+ *   lightness band PASS · chroma floor PASS · contrast PASS
+ *   CVD separation PASS (worst adjacent brass<->basil dE 10.2 protan)
+ *   normal-vision separation PASS (worst adjacent clay<->brass dE 16.4)
+ *
+ * The fourth status, "no reply", is deliberately achromatic and is drawn as a
+ * hatched outline rather than a fill, so it never competes with the three that
+ * carry meaning. Every status also carries a glyph and a word, so none of them
+ * is distinguished by colour alone.
+ *
+ * Light only, by design: this is a daylight operations tool and the brief
+ * specifies the palette.
+ */
+
+@theme {
+  /* --- surfaces: three tiers so panels read as paper on a desk ----------- */
+  --color-ivory: #f7f4ec;
+  --color-paper: #ffffff;
+  --color-sunk: #efebe0;
+  --color-rail: #1f2420;
+
+  /* --- ink: deepened from the first pass, which read washed out ---------- */
+  --color-ink: #171714;
+  --color-ink-soft: #56544c;
+  --color-ink-faint: #87857a;
+
+  --color-line: #e3ddce;
+  --color-line-strong: #c9c1ac;
+
+  /* --- validated status hues -------------------------------------------- */
+  --color-basil: #1b6b3a;
+  --color-basil-deep: #12512b;
+  --color-basil-wash: #e4efe6;
+  --color-basil-edge: #b9d4c0;
+
+  --color-brass: #b3761a;
+  --color-brass-deep: #8a5a12;
+  --color-brass-wash: #f8eedb;
+  --color-brass-edge: #e6d0a3;
+
+  --color-clay: #a33224;
+  --color-clay-wash: #f9e9e5;
+  --color-clay-edge: #e8c4bc;
+
+  --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Soft, single-direction shadows. Panels sit on paper, they don't float. */
+  --shadow-panel: 0 1px 2px rgba(23, 23, 20, 0.04), 0 1px 1px rgba(23, 23, 20, 0.03);
+  --shadow-raised: 0 2px 4px rgba(23, 23, 20, 0.06), 0 8px 24px rgba(23, 23, 20, 0.06);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Numerals line up in columns without needing a monospace face everywhere. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-basil);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@layer components {
+  /* ----------------------------------------------------------- typography */
+  .bb-display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(30px, 4vw, 42px);
+    line-height: 1.04;
+    letter-spacing: -0.018em;
+  }
+  .bb-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 22px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .bb-label {
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-ink-faint);
+  }
+  .bb-mono {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-variant-ligatures: none;
+  }
+
+  /* A section header with a hairline that fills the remaining width. */
+  .bb-rule {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .bb-rule::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--color-line);
+  }
+
+  /* --------------------------------------------------------------- panels */
+  .bb-panel {
+    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    border-radius: 7px;
+    box-shadow: var(--shadow-panel);
+  }
+  .bb-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--color-line);
+    background: linear-gradient(var(--color-paper), var(--color-paper));
+  }
+
+  /* -------------------------------------------------------------- buttons */
+  .bb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 5px;
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background-color 110ms ease, border-color 110ms ease;
+  }
+  .bb-btn:hover:not(:disabled) {
+    background: var(--color-sunk);
+    border-color: var(--color-ink-faint);
+  }
+  .bb-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+  .bb-btn-primary {
+    background: var(--color-basil);
+    border-color: var(--color-basil-deep);
+    color: #fff;
+  }
+  .bb-btn-primary:hover:not(:disabled) {
+    background: var(--color-basil-deep);
+    border-color: var(--color-basil-deep);
+  }
+  .bb-btn-sm {
+    padding: 0.28rem 0.55rem;
+    font-size: 12px;
+  }
+
+  .bb-input {
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 5px;
+    background: var(--color-paper);
+    font: inherit;
+    font-size: 13px;
+    color: var(--color-ink);
+  }
+  .bb-input::placeholder {
+    color: var(--color-ink-faint);
+  }
+
+  /* ---------------------------------------------------------------- pills */
+  .bb-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .bb-pill-attending {
+    background: var(--color-basil-wash);
+    color: var(--color-basil-deep);
+    border-color: var(--color-basil-edge);
+  }
+  .bb-pill-waitlisted {
+    background: var(--color-brass-wash);
+    color: var(--color-brass-deep);
+    border-color: var(--color-brass-edge);
+  }
+  .bb-pill-declined {
+    background: var(--color-sunk);
+    color: var(--color-ink-soft);
+    border-color: var(--color-line-strong);
+  }
+  .bb-pill-noreply {
+    background: transparent;
+    color: var(--color-ink-faint);
+    border-color: var(--color-line-strong);
+    border-style: dashed;
+  }
+  .bb-pill-alert {
+    background: var(--color-clay-wash);
+    color: var(--color-clay);
+    border-color: var(--color-clay-edge);
+  }
+
+  /* ---------------------------------------------------------------- table */
+  .bb-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+  .bb-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--color-ink-faint);
+    background: var(--color-paper);
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid var(--color-line-strong);
+    white-space: nowrap;
+  }
+  .bb-table td {
+    padding: 0.5rem 0.7rem;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .bb-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+  .bb-table tbody tr:hover td {
+    background: var(--color-sunk);
+  }
+  .bb-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------- data marks */
+  /* 2px surface gap between stacked segments, 4px rounded outer ends. */
+  .bb-seg {
+    height: 100%;
+    border: 0;
+  }
+  .bb-seg + .bb-seg {
+    margin-left: 2px;
+  }
+  .bb-seg-attending {
+    background: var(--color-basil);
+  }
+  .bb-seg-waitlisted {
+    background: var(--color-brass);
+  }
+  .bb-seg-declined {
+    background: #4a4a44;
+  }
+  /* "No reply" is absence, so it is hatched rather than coloured in. */
+  .bb-seg-noreply {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent,
+      transparent 3px,
+      var(--color-line-strong) 3px,
+      var(--color-line-strong) 5px
+    );
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  }
+  .bb-seg-empty {
+    background: var(--color-sunk);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+
+  /* Demo-only controls, visibly cordoned off from real operation. */
+  .bb-demo {
+    background: var(--color-brass-wash);
+    border: 1px dashed var(--color-brass-edge);
+    border-radius: 7px;
+  }
+
+  /* Dark rail used for the single highest-level status strip. */
+  .bb-rail {
+    background: var(--color-rail);
+    color: #f2efe6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
