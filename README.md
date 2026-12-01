@@ -328,10 +328,24 @@ the engine.
 
 - **Vercel project** `basil-brass-headcount-desk` on the `vedanth3` account, linked to the GitHub
   repo, so a push to `main` redeploys. Deployment Protection is off, so the link opens publicly.
-- **Supabase**: the tables live in a dedicated `headcount` schema inside an existing project
-  rather than in `public`, because the table names here (`events`, `guests`, `jobs`, `outbox`)
-  are generic enough to collide with an unrelated project sharing the instance. Verified on a live
-  Postgres 17 instance: 11 tables created in `headcount`, **0 collisions in `public`**.
+- **Supabase**: the tables live in a dedicated `headcount` schema inside the `sprinto-outreach`
+  project rather than in `public`, because the table names here (`events`, `guests`, `jobs`,
+  `outbox`) are generic enough to collide with an unrelated project sharing the instance.
+  Verified on a live Postgres 17 instance: 11 tables in `headcount`, **0 collisions in `public`**.
+- **The deployment connects as a dedicated least-privilege role**, `headcount_app`, not as
+  `postgres`. It holds `USAGE` and `CREATE` on `headcount` and read/write on its tables, and
+  **no privilege on `public`** — confirmed with `has_schema_privilege`. That means this app
+  cannot read or damage anything else in the database it shares, and the credential can be
+  withdrawn without touching the project's own password:
+
+  ```sql
+  DROP OWNED BY headcount_app;
+  DROP ROLE headcount_app;
+  ```
+
+  A consequence worth noting: because the role has no database-level `CREATE`, `migrate()`
+  checks `information_schema` and only issues `CREATE SCHEMA` when the schema is genuinely
+  absent. Running it unconditionally would demand a privilege this role deliberately lacks.
 
 ### Environment variables
 
@@ -340,7 +354,7 @@ is needed for data to survive between requests.
 
 | Variable | Required | Notes |
 | --- | --- | --- |
-| `BB_DATABASE_URL` | **yes, for persistence** | Supabase **pooled** connection string, port 6543. Without it the app falls back to `/tmp` and says on screen that storage is not durable. |
+| `BB_DATABASE_URL` | **yes, for persistence** | Supabase **pooled** connection string, port 6543, as the `headcount_app` role. Without it the app falls back to `/tmp` and says on screen that storage is not durable. |
 | `BB_PG_SCHEMA` | no (`headcount`) | Already set. |
 | `BB_MAIL_TRANSPORT` | no (`simulated`) | Already set. Nothing can send real mail in this mode. |
 | `BB_MODEL_PROVIDER` | no (`deterministic`) | Already set. Pattern interpreter only. |
@@ -388,9 +402,8 @@ Stated plainly rather than buried.
   compare-and-swap claim yielding exactly one winner, and the clock upsert behaving as on SQLite.
   What is **not** yet verified is the application running end to end against it — that needs
   `BB_DATABASE_URL` set on the deployment.
-- **The deployment has no database attached yet**, so storage is ephemeral: the app runs and the
-  guided demo completes, but a follow-up request can land on a different serverless instance with
-  an empty `/tmp` and 404. Setting `BB_DATABASE_URL` fixes it; the setup screen says so on screen.
+- **Live email and the live model path remain unexercised** — see the two entries above. Those are
+  the only paths in the system that have never run against the real provider.
 - **Dietary attribution is conservative.** "Vegan, and my husband is gluten free" attributes the
   gluten-free requirement to the companion but leaves the vegan one unattributed, because nothing in
   the sentence says whose it is. Unattributed requirements are counted as unknown and surfaced
