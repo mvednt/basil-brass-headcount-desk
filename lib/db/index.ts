@@ -74,8 +74,15 @@ export function getDb(): Promise<Db> {
  */
 export async function migrate(db: Db): Promise<void> {
   if (db.dialect === "postgres") {
+    // Only attempt CREATE SCHEMA when it is genuinely absent. Issuing it
+    // unconditionally would demand database-level CREATE even as a no-op,
+    // which a least-privilege role scoped to one schema does not have.
     // The search_path is already set, so unqualified CREATE TABLE lands here.
-    await db.exec(`CREATE SCHEMA IF NOT EXISTS ${pgSchema()}`);
+    const existing = await db.get(
+      `SELECT 1 AS ok FROM information_schema.schemata WHERE schema_name = ?`,
+      [pgSchema()],
+    );
+    if (!existing) await db.exec(`CREATE SCHEMA IF NOT EXISTS ${pgSchema()}`);
   }
   await db.exec(SCHEMA_SQL);
 }
