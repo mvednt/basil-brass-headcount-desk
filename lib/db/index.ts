@@ -40,7 +40,7 @@ export function getDb(): Promise<Db> {
       const target = resolveTarget();
       const db =
         target.kind === "postgres"
-          ? await createPostgresDb(target.url)
+          ? await createPostgresDb(target.url, pgSchema())
           : createSqliteDb(target.path);
       await migrate(db);
       return db;
@@ -56,7 +56,15 @@ export function getDb(): Promise<Db> {
  * Both drivers accept the whole multi-statement script in one call.
  */
 export async function migrate(db: Db): Promise<void> {
+  if (db.dialect === "postgres") {
+    // The search_path is already set, so unqualified CREATE TABLE lands here.
+    await db.exec(`CREATE SCHEMA IF NOT EXISTS ${pgSchema()}`);
+  }
   await db.exec(SCHEMA_SQL);
+}
+
+export function pgSchema(): string {
+  return process.env.BB_PG_SCHEMA ?? "headcount";
 }
 
 /** Used by tests: a fully migrated, isolated in-memory database. */

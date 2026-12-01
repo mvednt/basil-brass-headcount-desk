@@ -72,7 +72,10 @@ class PostgresDb implements Db {
   }
 }
 
-export async function createPostgresDb(connectionString: string): Promise<Db> {
+export async function createPostgresDb(
+  connectionString: string,
+  schema = "headcount",
+): Promise<Db> {
   // Imported lazily so the keyless local demo never has to load the driver.
   const { Pool } = await import("pg");
   const pool = new Pool({
@@ -84,5 +87,21 @@ export async function createPostgresDb(connectionString: string): Promise<Db> {
     // Node's default trust store. The connection is still encrypted.
     ssl: connectionString.includes("localhost") ? undefined : { rejectUnauthorized: false },
   });
+
+  // Everything lives in its own schema, so this app can share a Postgres
+  // instance with unrelated projects without its generically named tables
+  // (events, guests, jobs, outbox) colliding with anything in `public`.
+  //
+  // Set per connection rather than as a startup parameter, because the
+  // Supabase transaction pooler does not pass startup options through.
+  // node-postgres queues queries per client, so this runs before any query
+  // the pool hands out on that connection.
+  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) {
+    throw new Error(`Invalid BB_PG_SCHEMA "${schema}".`);
+  }
+  pool.on("connect", (client) => {
+    void client.query(`SET search_path TO ${schema}, public`);
+  });
+
   return new PostgresDb(pool);
 }
