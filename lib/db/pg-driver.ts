@@ -76,6 +76,10 @@ export async function createPostgresDb(
   connectionString: string,
   schema = "headcount",
 ): Promise<Db> {
+  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) {
+    throw new Error(`Invalid BB_PG_SCHEMA "${schema}".`);
+  }
+
   // Imported lazily so the keyless local demo never has to load the driver.
   const { Pool } = await import("pg");
   const pool = new Pool({
@@ -83,6 +87,7 @@ export async function createPostgresDb(
     max: 3,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
+    options: `-c search_path=${schema},public`,
     // Supabase terminates TLS at the pooler with a certificate that is not in
     // Node's default trust store. The connection is still encrypted.
     ssl: connectionString.includes("localhost") ? undefined : { rejectUnauthorized: false },
@@ -92,16 +97,23 @@ export async function createPostgresDb(
   // instance with unrelated projects without its generically named tables
   // (events, guests, jobs, outbox) colliding with anything in `public`.
   //
-  // Set per connection rather than as a startup parameter, because the
-  // Supabase transaction pooler does not pass startup options through.
-  // node-postgres queues queries per client, so this runs before any query
-  // the pool hands out on that connection.
-  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) {
-    throw new Error(`Invalid BB_PG_SCHEMA "${schema}".`);
-  }
-  pool.on("connect", (client) => {
-    void client.query(`SET search_path TO ${schema}, public`);
-  });
+  // Sent as a startup parameter rather than a `SET` in a pool 'connect'
+  // handler: that handler fires a query on a client the pool has already
+  // handed out, which node-postgres deprecates and will remove in pg@9.
+  const db = new PostgresDb(pool);
 
-  return new PostgresDb(pool);
+  // Verify rather than assume. A pooler that silently dropped the startup
+  // option would leave every table landing in `public`, which is exactly the
+  // collision this schema exists to prevent — so fail loudly instead.
+  const row = await db.get<{ search_path: string }>("SHOW search_path");
+  const active = String(row?.search_path ?? "");
+  if (!active.split(",").some((p) => p.trim().replace(/"/g, "") === schema)) {
+    await pool.end();
+    throw new Error(
+      `Postgres ignored the search_path startup option: expected "${schema}", got "${active}". ` +
+        `Refusing to continue, because the tables would be created in the wrong schema.`,
+    );
+  }
+
+  return db;
 }

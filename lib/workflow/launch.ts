@@ -115,7 +115,13 @@ export async function launchEvent(db: Db, eventPk: string): Promise<LaunchResult
       createdAtMs: launchedAtMs,
     });
 
-    await markLaunched(tx, eventPk, { launchedAtMs, firstDispatchAtMs, cutoffAtMs });
+    await markLaunched(tx, eventPk, {
+      launchedAtMs,
+      firstDispatchAtMs,
+      cutoffAtMs,
+      uploadToLaunchMs: launchedAtMs - event.createdAtMs,
+      launchToDispatchMs: firstDispatchAtMs - launchedAtMs,
+    });
 
     await logAudit(tx, {
       eventPk,

@@ -133,24 +133,35 @@ export async function getWorkbookBytes(db: Db, pk: string): Promise<Buffer | nul
 export async function markLaunched(
   db: Db,
   pk: string,
-  opts: { launchedAtMs: number; firstDispatchAtMs: number; cutoffAtMs: number },
+  opts: {
+    launchedAtMs: number;
+    firstDispatchAtMs: number;
+    cutoffAtMs: number;
+    /** Measured by the caller, which already holds the upload time. */
+    uploadToLaunchMs: number;
+    launchToDispatchMs: number;
+  },
 ): Promise<void> {
+  // The SLA durations are computed in JS rather than as `? - ?` in SQL.
+  // Postgres cannot infer a type for arithmetic between two untyped
+  // parameters and rejects it with "operator is not unique: unknown -
+  // unknown"; SQLite infers silently. Doing the subtraction here keeps one
+  // statement working on both engines.
   await db.run(
     `UPDATE events
        SET status = 'LAUNCHED',
            launched_at_ms = ?,
            first_dispatch_at_ms = ?,
            cutoff_at_ms = ?,
-           upload_to_launch_ms = ? - created_at_ms,
-           launch_to_dispatch_ms = ? - ?
+           upload_to_launch_ms = ?,
+           launch_to_dispatch_ms = ?
      WHERE id = ? AND status = 'DRAFT'`,
     [
       opts.launchedAtMs,
       opts.firstDispatchAtMs,
       opts.cutoffAtMs,
-      opts.launchedAtMs,
-      opts.firstDispatchAtMs,
-      opts.launchedAtMs,
+      opts.uploadToLaunchMs,
+      opts.launchToDispatchMs,
       pk,
     ],
   );
