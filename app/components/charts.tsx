@@ -34,31 +34,27 @@ export function CapacityMeter({
   const pct = capacity > 0 ? Math.min(100, (seats / capacity) * 100) : 0;
 
   return (
-    <div className="bb-panel p-4">
+    <div className="bb-panel group p-5 transition-shadow hover:shadow-[var(--shadow-lift)]">
       <div className="flex items-baseline justify-between gap-3">
         <p className="bb-label">Seats confirmed</p>
         {provisional && <span className="bb-pill bb-pill-noreply">Provisional</span>}
       </div>
 
-      <p className="bb-display mt-1 tnum">
+      <p className="bb-stat mt-1.5 tnum">
         {seats}
         <span className="text-[var(--color-ink-faint)]"> / {capacity}</span>
       </p>
 
       {showPips ? (
         <div
-          className="mt-3 flex flex-wrap gap-[3px]"
+          className="mt-4 flex flex-wrap gap-1.5"
           role="img"
           aria-label={`${seats} of ${capacity} seats confirmed`}
         >
           {Array.from({ length: capacity }, (_, i) => (
             <span
               key={i}
-              className={`h-5 w-5 rounded-[3px] ${
-                i < seats
-                  ? "bg-[var(--color-basil)]"
-                  : "bg-[var(--color-sunk)] shadow-[inset_0_0_0_1px_var(--color-line)]"
-              }`}
+              className={`h-6 w-6 rounded-[5px] ${i < seats ? "bb-pip-on" : "bb-pip-off"}`}
             />
           ))}
         </div>
@@ -72,7 +68,7 @@ export function CapacityMeter({
         </div>
       )}
 
-      <p className="mt-2.5 text-[12.5px] leading-snug text-[var(--color-ink-soft)]">
+      <p className="mt-3.5 text-[13px] leading-relaxed text-[var(--color-ink-soft)]">
         {unused === 0 ? (
           "Venue full."
         ) : (
@@ -123,13 +119,13 @@ export function StatusComposition({
   const present = data.filter((d) => d.count > 0);
 
   return (
-    <div className="bb-panel p-4">
+    <div className="bb-panel group p-5 transition-shadow hover:shadow-[var(--shadow-lift)]">
       <div className="flex items-baseline justify-between gap-3">
         <p className="bb-label">Roster</p>
         {provisional && <span className="bb-pill bb-pill-noreply">Provisional</span>}
       </div>
 
-      <p className="bb-display mt-1 tnum">
+      <p className="bb-stat mt-1.5 tnum">
         {total}
         <span className="ml-1.5 align-middle font-sans text-[12px] font-medium tracking-normal text-[var(--color-ink-faint)]">
           guests
@@ -137,7 +133,7 @@ export function StatusComposition({
       </p>
 
       <div
-        className="mt-3 flex h-5 w-full overflow-hidden rounded-[4px]"
+        className="mt-4 flex h-6 w-full overflow-hidden rounded-[6px]"
         role="img"
         aria-label={present.map((d) => `${d.count} ${d.label}`).join(", ")}
       >
@@ -161,7 +157,7 @@ export function StatusComposition({
       </div>
 
       {/* Legend: glyph + word + count, so no status is read by colour alone. */}
-      <ul className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[12.5px]">
+      <ul className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
         {data.map((d) => (
           <li key={d.key} className="flex items-center gap-1.5">
             <span className={`h-2.5 w-2.5 shrink-0 rounded-[2px] ${d.swatchClass}`} aria-hidden="true" />
@@ -222,7 +218,7 @@ export function WindowTimeline({
   };
 
   return (
-    <div className="bb-panel p-4">
+    <div className="bb-panel group p-5 transition-shadow hover:shadow-[var(--shadow-lift)]">
       <div className="flex items-baseline justify-between gap-3">
         <p className="bb-label">RSVP window</p>
         <p className="bb-mono text-[11.5px] text-[var(--color-ink-faint)]">
@@ -230,7 +226,7 @@ export function WindowTimeline({
         </p>
       </div>
 
-      <div className="relative mt-4 h-5">
+      <div className="relative mt-5 h-6">
         {/* track */}
         <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--color-sunk)] shadow-[inset_0_0_0_1px_var(--color-line)]" />
         {/* elapsed */}
@@ -264,7 +260,7 @@ export function WindowTimeline({
         </span>
       </div>
 
-      <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-[var(--color-ink-soft)]">
+      <ul className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-[var(--color-ink-soft)]">
         {(
           [
             ["reply", "Replies"],

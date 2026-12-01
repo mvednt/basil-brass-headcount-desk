@@ -168,9 +168,13 @@ export function EventDesk({ view }: { view: EventView }) {
 
           {/* The one number a host looks for first. */}
           <div className="shrink-0 text-right">
-            <p className="bb-label">
-              {isDraft ? "Not launched" : view.isOpen ? "Closes in" : "Window closed"}
-            </p>
+            <span
+              className={`bb-pill ${
+                view.isOpen ? "bb-pill-attending" : isDraft ? "bb-pill-noreply" : "bb-pill-declined"
+              }`}
+            >
+              {isDraft ? "Not launched" : view.isOpen ? "● Live" : "Window closed"}
+            </span>
             <p
               className={`bb-display tnum leading-none ${
                 view.isOpen && (view.remainingMs ?? 0) < 15 * 60_000
@@ -275,7 +279,7 @@ export function EventDesk({ view }: { view: EventView }) {
 
       {/* Secondary counts: deliberately a thin rail, not a second row of cards. */}
       {!isDraft && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-md border border-[var(--color-line)] bg-[var(--color-paper)] px-4 py-2.5 text-[12.5px]">
+        <div className="flex flex-wrap items-center gap-2">
           <Inline label="Replies" value={stats.repliesReceived} />
           <Inline label="Awaiting" value={stats.awaitingReply} />
           <Inline label="Clarifying" value={stats.clarifying} />
@@ -287,7 +291,7 @@ export function EventDesk({ view }: { view: EventView }) {
             value={stats.failedMessages + stats.ambiguousMessages}
             alert={stats.failedMessages + stats.ambiguousMessages > 0}
           />
-          <span className="ml-auto bb-mono text-[11.5px] text-[var(--color-ink-faint)]">
+          <span className="bb-mono ml-auto rounded-lg border border-dashed border-[var(--color-line-strong)] px-2.5 py-1.5 text-[11.5px] text-[var(--color-ink-faint)]">
             {stats.pendingJobs} scheduled
           </span>
         </div>
@@ -446,13 +450,27 @@ function exceptionCount(view: EventView): number {
 }
 
 /** A count on the secondary rail. Label first, number emphasised. */
+/**
+ * A secondary count. Rendered as its own chip rather than a run of text in a
+ * strip: at a glance the host should be able to land on one number, and a
+ * flat comma-separated line makes every number equally hard to find.
+ */
 function Inline({ label, value, alert }: { label: string; value: number; alert?: boolean }) {
+  const loud = alert && value > 0;
   return (
-    <span className="flex items-baseline gap-1.5">
-      <span className="text-[var(--color-ink-faint)]">{label}</span>
+    <span
+      className={`flex items-baseline gap-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] ${
+        loud
+          ? "border-[var(--color-clay-edge)] bg-[var(--color-clay-wash)]"
+          : "border-[var(--color-line)] bg-[var(--color-paper)]"
+      }`}
+    >
+      <span className={loud ? "text-[var(--color-clay)]" : "text-[var(--color-ink-faint)]"}>
+        {label}
+      </span>
       <span
-        className={`tnum font-semibold ${
-          alert && value > 0 ? "text-[var(--color-clay)]" : "text-[var(--color-ink)]"
+        className={`tnum text-[15px] font-semibold ${
+          loud ? "text-[var(--color-clay)]" : "text-[var(--color-ink)]"
         }`}
       >
         {value}

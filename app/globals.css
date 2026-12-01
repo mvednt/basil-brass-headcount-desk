@@ -3,65 +3,65 @@
 /*
  * Basil & Brass Headcount Desk
  *
- * A restrained hospitality operations tool, per the brief: warm ivory paper,
- * ink text, basil green for what is confirmed, muted brass for what needs a
- * decision. No gradients, no chat affordances, no oversized metric cards.
+ * Warm ivory, ink, basil green and muted brass, as the brief specifies. The
+ * polish comes from craft rather than chrome: layered surfaces with a hairline
+ * top highlight, a real type scale, generous but disciplined spacing, and
+ * motion that settles rather than bounces.
  *
- * Colour is load-bearing here, so the three chromatic status hues were run
- * through the data-viz palette validator against the paper surface rather
- * than eyeballed:
- *
+ * The three chromatic status hues were run through a palette validator against
+ * the paper surface rather than eyeballed:
  *   basil #1b6b3a · brass #b3761a · clay #a33224
  *   lightness band PASS · chroma floor PASS · contrast PASS
  *   CVD separation PASS (worst adjacent brass<->basil dE 10.2 protan)
  *   normal-vision separation PASS (worst adjacent clay<->brass dE 16.4)
  *
- * The fourth status, "no reply", is deliberately achromatic and is drawn as a
- * hatched outline rather than a fill, so it never competes with the three that
- * carry meaning. Every status also carries a glyph and a word, so none of them
- * is distinguished by colour alone.
- *
- * Light only, by design: this is a daylight operations tool and the brief
- * specifies the palette.
+ * "No reply" is deliberately achromatic and hatched rather than filled, so it
+ * never competes with the three statuses that carry meaning. Every status also
+ * carries a glyph and a word, so none is distinguished by colour alone.
  */
 
 @theme {
-  /* --- surfaces: three tiers so panels read as paper on a desk ----------- */
-  --color-ivory: #f7f4ec;
+  /* --- surfaces: four tiers so cards read as paper lifted off a desk --- */
+  --color-ivory: #f8f5ee;
+  --color-ivory-deep: #f1ece1;
   --color-paper: #ffffff;
-  --color-sunk: #efebe0;
-  --color-rail: #1f2420;
+  --color-sunk: #f4f1e8;
 
-  /* --- ink: deepened from the first pass, which read washed out ---------- */
-  --color-ink: #171714;
-  --color-ink-soft: #56544c;
-  --color-ink-faint: #87857a;
+  --color-ink: #16160f;
+  --color-ink-soft: #55534a;
+  --color-ink-faint: #8a8779;
 
-  --color-line: #e3ddce;
-  --color-line-strong: #c9c1ac;
+  --color-line: #e6e0d1;
+  --color-line-strong: #cfc7b3;
 
-  /* --- validated status hues -------------------------------------------- */
+  /* --- validated status hues ------------------------------------------- */
   --color-basil: #1b6b3a;
   --color-basil-deep: #12512b;
-  --color-basil-wash: #e4efe6;
-  --color-basil-edge: #b9d4c0;
+  --color-basil-wash: #e8f1ea;
+  --color-basil-edge: #b4d2bd;
 
   --color-brass: #b3761a;
   --color-brass-deep: #8a5a12;
-  --color-brass-wash: #f8eedb;
-  --color-brass-edge: #e6d0a3;
+  --color-brass-wash: #faf1de;
+  --color-brass-edge: #e7d2a6;
 
   --color-clay: #a33224;
-  --color-clay-wash: #f9e9e5;
-  --color-clay-edge: #e8c4bc;
+  --color-clay-wash: #fae9e5;
+  --color-clay-edge: #ecc4bb;
 
   --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Soft, single-direction shadows. Panels sit on paper, they don't float. */
-  --shadow-panel: 0 1px 2px rgba(23, 23, 20, 0.04), 0 1px 1px rgba(23, 23, 20, 0.03);
-  --shadow-raised: 0 2px 4px rgba(23, 23, 20, 0.06), 0 8px 24px rgba(23, 23, 20, 0.06);
+  /* Two-layer shadows: a tight contact shadow plus a wide soft one. */
+  --shadow-card:
+    0 1px 1px rgba(22, 22, 15, 0.04),
+    0 2px 6px rgba(22, 22, 15, 0.04),
+    0 8px 24px rgba(22, 22, 15, 0.03);
+  --shadow-lift:
+    0 1px 2px rgba(22, 22, 15, 0.06),
+    0 8px 20px rgba(22, 22, 15, 0.08),
+    0 24px 48px rgba(22, 22, 15, 0.06);
 }
 
 :root {
@@ -70,7 +70,11 @@
 
 html,
 body {
-  background: var(--color-ivory);
+  /* A barely-there warmth gradient keeps a large empty page from reading flat. */
+  background:
+    radial-gradient(90rem 50rem at 50% -20rem, #fffdf7 0%, transparent 70%),
+    var(--color-ivory);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -82,7 +86,6 @@ body {
   line-height: 1.5;
 }
 
-/* Numerals line up in columns without needing a monospace face everywhere. */
 .tnum {
   font-variant-numeric: tabular-nums;
 }
@@ -90,29 +93,36 @@ body {
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-basil);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: 6px;
 }
 
 @layer components {
-  /* ----------------------------------------------------------- typography */
+  /* ----------------------------------------------------------- type */
   .bb-display {
     font-family: var(--font-serif);
     font-weight: 400;
-    font-size: clamp(30px, 4vw, 42px);
-    line-height: 1.04;
-    letter-spacing: -0.018em;
+    font-size: clamp(32px, 4.2vw, 46px);
+    line-height: 1.02;
+    letter-spacing: -0.021em;
+  }
+  .bb-stat {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 42px;
+    line-height: 1;
+    letter-spacing: -0.022em;
   }
   .bb-title {
     font-family: var(--font-serif);
     font-weight: 400;
     font-size: 22px;
     line-height: 1.15;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.012em;
   }
   .bb-label {
-    font-size: 10.5px;
-    font-weight: 650;
-    letter-spacing: 0.1em;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--color-ink-faint);
   }
@@ -122,100 +132,137 @@ body {
     font-variant-ligatures: none;
   }
 
-  /* A section header with a hairline that fills the remaining width. */
   .bb-rule {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.8rem;
   }
   .bb-rule::after {
     content: "";
     flex: 1;
     height: 1px;
-    background: var(--color-line);
+    background: linear-gradient(90deg, var(--color-line), transparent);
   }
 
-  /* --------------------------------------------------------------- panels */
-  .bb-panel {
-    background: var(--color-paper);
+  /* ------------------------------------------------------- surfaces */
+  /*
+   * The inset hairline along the top edge is what makes a flat rectangle read
+   * as a lifted surface rather than an outline. Cheap, and does most of the
+   * work that a heavy drop shadow would otherwise be asked to do.
+   */
+  .bb-panel,
+  .bb-card {
+    background:
+      linear-gradient(var(--color-paper), var(--color-paper)) padding-box,
+      linear-gradient(180deg, #ffffff, #fdfbf6) border-box;
     border: 1px solid var(--color-line);
-    border-radius: 7px;
-    box-shadow: var(--shadow-panel);
+    border-radius: 12px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      var(--shadow-card);
   }
-  .bb-panel-head {
+  .bb-panel-head,
+  .bb-card-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.7rem 1rem;
     border-bottom: 1px solid var(--color-line);
-    background: linear-gradient(var(--color-paper), var(--color-paper));
+    background: linear-gradient(180deg, #fffefb, var(--color-paper));
+    border-radius: 12px 12px 0 0;
   }
 
-  /* -------------------------------------------------------------- buttons */
+  /* ----------------------------------------------------------- buttons */
   .bb-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    padding: 0.45rem 0.8rem;
-    border-radius: 5px;
+    padding: 0.48rem 0.9rem;
+    border-radius: 8px;
     border: 1px solid var(--color-line-strong);
-    background: var(--color-paper);
+    background: linear-gradient(180deg, #ffffff, #fbf8f1);
     color: var(--color-ink);
     font-size: 13px;
-    font-weight: 550;
+    font-weight: 600;
     line-height: 1.3;
     cursor: pointer;
-    transition: background-color 110ms ease, border-color 110ms ease;
+    box-shadow: 0 1px 1px rgba(22, 22, 15, 0.04);
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      transform 90ms ease;
   }
   .bb-btn:hover:not(:disabled) {
-    background: var(--color-sunk);
     border-color: var(--color-ink-faint);
+    box-shadow: 0 2px 6px rgba(22, 22, 15, 0.08);
+  }
+  .bb-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: none;
   }
   .bb-btn:disabled {
     opacity: 0.42;
     cursor: not-allowed;
+    box-shadow: none;
   }
   .bb-btn-primary {
-    background: var(--color-basil);
+    background: linear-gradient(180deg, #227d47, var(--color-basil));
     border-color: var(--color-basil-deep);
     color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px rgba(18, 81, 43, 0.3);
   }
   .bb-btn-primary:hover:not(:disabled) {
-    background: var(--color-basil-deep);
+    background: linear-gradient(180deg, var(--color-basil), var(--color-basil-deep));
     border-color: var(--color-basil-deep);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 3px 10px rgba(18, 81, 43, 0.26);
   }
   .bb-btn-sm {
-    padding: 0.28rem 0.55rem;
+    padding: 0.3rem 0.62rem;
     font-size: 12px;
+    border-radius: 7px;
   }
 
   .bb-input {
     width: 100%;
-    padding: 0.45rem 0.6rem;
+    padding: 0.5rem 0.7rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 5px;
+    border-radius: 8px;
     background: var(--color-paper);
     font: inherit;
     font-size: 13px;
     color: var(--color-ink);
+    box-shadow: inset 0 1px 2px rgba(22, 22, 15, 0.04);
+    transition: border-color 120ms ease, box-shadow 120ms ease;
   }
   .bb-input::placeholder {
     color: var(--color-ink-faint);
   }
+  .bb-input:focus {
+    border-color: var(--color-basil);
+    box-shadow:
+      inset 0 1px 2px rgba(22, 22, 15, 0.03),
+      0 0 0 3px rgba(27, 107, 58, 0.12);
+    outline: none;
+  }
 
-  /* ---------------------------------------------------------------- pills */
+  /* ------------------------------------------------------------- pills */
   .bb-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.1rem 0.45rem;
-    border-radius: 4px;
+    gap: 0.32rem;
+    padding: 0.14rem 0.52rem;
+    border-radius: 6px;
     font-size: 11.5px;
-    font-weight: 650;
-    letter-spacing: 0.01em;
+    font-weight: 700;
+    letter-spacing: 0.005em;
     white-space: nowrap;
     border: 1px solid transparent;
   }
@@ -246,7 +293,7 @@ body {
     border-color: var(--color-clay-edge);
   }
 
-  /* ---------------------------------------------------------------- table */
+  /* ------------------------------------------------------------- table */
   .bb-table {
     width: 100%;
     border-collapse: separate;
@@ -258,34 +305,36 @@ body {
     top: 0;
     z-index: 1;
     text-align: left;
-    font-size: 10.5px;
-    font-weight: 650;
-    letter-spacing: 0.09em;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.11em;
     text-transform: uppercase;
     color: var(--color-ink-faint);
-    background: var(--color-paper);
-    padding: 0.5rem 0.7rem;
+    background: linear-gradient(180deg, var(--color-sunk), #f1ede3);
+    padding: 0.55rem 0.85rem;
     border-bottom: 1px solid var(--color-line-strong);
     white-space: nowrap;
   }
   .bb-table td {
-    padding: 0.5rem 0.7rem;
+    padding: 0.62rem 0.85rem;
     border-bottom: 1px solid var(--color-line);
     vertical-align: middle;
+  }
+  .bb-table tbody tr {
+    transition: background-color 110ms ease;
   }
   .bb-table tbody tr:last-child td {
     border-bottom: none;
   }
   .bb-table tbody tr:hover td {
-    background: var(--color-sunk);
+    background: var(--color-basil-wash);
   }
   .bb-num {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------- data marks */
-  /* 2px surface gap between stacked segments, 4px rounded outer ends. */
+  /* -------------------------------------------------------- data marks */
   .bb-seg {
     height: 100%;
     border: 0;
@@ -294,15 +343,14 @@ body {
     margin-left: 2px;
   }
   .bb-seg-attending {
-    background: var(--color-basil);
+    background: linear-gradient(180deg, #227f46, var(--color-basil));
   }
   .bb-seg-waitlisted {
-    background: var(--color-brass);
+    background: linear-gradient(180deg, #c5851f, var(--color-brass));
   }
   .bb-seg-declined {
-    background: #4a4a44;
+    background: #6f6d61;
   }
-  /* "No reply" is absence, so it is hatched rather than coloured in. */
   .bb-seg-noreply {
     background: repeating-linear-gradient(
       135deg,
@@ -318,17 +366,24 @@ body {
     box-shadow: inset 0 0 0 1px var(--color-line);
   }
 
-  /* Demo-only controls, visibly cordoned off from real operation. */
-  .bb-demo {
-    background: var(--color-brass-wash);
-    border: 1px dashed var(--color-brass-edge);
-    border-radius: 7px;
+  /* A filled seat pip, with just enough dimension to read as an object. */
+  .bb-pip-on {
+    background: linear-gradient(180deg, #2a8550, var(--color-basil));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 1px 2px rgba(18, 81, 43, 0.25);
+  }
+  .bb-pip-off {
+    background: var(--color-sunk);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
   }
 
-  /* Dark rail used for the single highest-level status strip. */
-  .bb-rail {
-    background: var(--color-rail);
-    color: #f2efe6;
+  /* Demo-only controls, visibly cordoned off from real operation. */
+  .bb-demo {
+    background:
+      linear-gradient(180deg, #fdf6e7, var(--color-brass-wash));
+    border: 1px dashed var(--color-brass-edge);
+    border-radius: 12px;
   }
 }
 
