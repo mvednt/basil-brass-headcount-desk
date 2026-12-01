@@ -124,6 +124,7 @@ export function DemoControls({ view }: { view: EventView }) {
               className="bb-btn"
               disabled={busy !== null || view.event.status !== "LAUNCHED"}
               onClick={() => act("close")}
+              aria-label="Skip to close"
               title="Jumps the virtual clock to the deadline, then freezes the snapshot at the cutoff and runs the nine release checks."
             >
               Skip to close
