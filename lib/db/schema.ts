@@ -302,3 +302,22 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS ix_audit_event ON audit_log (event_pk, at_ms);
 `;
+
+/**
+ * The tables SCHEMA_SQL creates. Used to decide whether a Postgres schema is
+ * already fully provisioned, so a least-privilege deployment role never has to
+ * run DDL it does not have the ownership to run.
+ */
+export const EXPECTED_TABLES = [
+  "app_state",
+  "events",
+  "guests",
+  "dietary_claims",
+  "inbound_messages",
+  "interpretations",
+  "state_changes",
+  "outbox",
+  "jobs",
+  "snapshots",
+  "audit_log",
+] as const;
