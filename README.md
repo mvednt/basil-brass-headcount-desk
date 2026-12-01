@@ -316,7 +316,7 @@ interpretation error becomes a clarification or a zero-seat closeout rather than
 
 ## Deployment
 
-Live: **https://basil-brass-headcount-desk-l7bpquzoq-the-pitlane-store-vercel.vercel.app**
+Live: **https://basil-brass-headcount-desk-vedanth3.vercel.app**
 Source: **https://github.com/mvednt/basil-brass-headcount-desk**
 
 The local demo uses `node:sqlite` (a Node builtin — no native compilation, nothing to install).
@@ -326,8 +326,8 @@ the engine.
 
 ### What is provisioned
 
-- **Vercel project** `basil-brass-headcount-desk`, connected to the GitHub repo, so a push to
-  `main` redeploys.
+- **Vercel project** `basil-brass-headcount-desk` on the `vedanth3` account, linked to the GitHub
+  repo, so a push to `main` redeploys. Deployment Protection is off, so the link opens publicly.
 - **Supabase**: the tables live in a dedicated `headcount` schema inside an existing project
   rather than in `public`, because the table names here (`events`, `guests`, `jobs`, `outbox`)
   are generic enough to collide with an unrelated project sharing the instance. Verified on a live
@@ -388,9 +388,9 @@ Stated plainly rather than buried.
   compare-and-swap claim yielding exactly one winner, and the clock upsert behaving as on SQLite.
   What is **not** yet verified is the application running end to end against it — that needs
   `BB_DATABASE_URL` set on the deployment.
-- **The deployment is behind Vercel Deployment Protection** (team SSO) at the time of writing, so
-  the public URL asks for a Vercel login. Turning that off is a deliberate access-control change
-  for the account owner to make.
+- **The deployment has no database attached yet**, so storage is ephemeral: the app runs and the
+  guided demo completes, but a follow-up request can land on a different serverless instance with
+  an empty `/tmp` and 404. Setting `BB_DATABASE_URL` fixes it; the setup screen says so on screen.
 - **Dietary attribution is conservative.** "Vegan, and my husband is gluten free" attributes the
   gluten-free requirement to the companion but leaves the vegan one unattributed, because nothing in
   the sentence says whose it is. Unattributed requirements are counted as unknown and surfaced
