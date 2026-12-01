@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getConfig } from "@/lib/config";
-import { getDb } from "@/lib/db";
+import { getDb, isEphemeralStore } from "@/lib/db";
 import { listEvents } from "@/lib/domain/events";
 import { formatIst } from "@/lib/time";
 import { UploadForm } from "./components/UploadForm";
@@ -26,6 +26,7 @@ export default async function HomePage() {
   const config = getConfig();
   const db = await getDb();
   const events = await listEvents(db, 25);
+  const ephemeral = isEphemeralStore();
 
   return (
     <div className="space-y-8">
@@ -37,6 +38,18 @@ export default async function HomePage() {
           seats VIP-first.
         </p>
       </section>
+
+      {ephemeral && (
+        <section className="bb-panel border-[var(--color-clay-edge)] bg-[var(--color-clay-wash)] p-4">
+          <p className="bb-label text-[var(--color-clay)]">Storage is not durable</p>
+          <p className="mt-1 text-[13px]">
+            This deployment has no database configured, so it is writing to the serverless
+            instance&rsquo;s temporary disk. Events will vanish without warning between requests.
+            Set <span className="bb-mono font-semibold">BB_DATABASE_URL</span> to a Postgres
+            connection string and redeploy.
+          </p>
+        </section>
+      )}
 
       {config.problems.length > 0 && (
         <section className="bb-panel border-[var(--color-brass-edge)] bg-[var(--color-brass-wash)] p-4">

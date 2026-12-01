@@ -21,7 +21,24 @@ function resolveTarget(): { kind: "postgres"; url: string } | { kind: "sqlite"; 
   if (url.startsWith("postgres://") || url.startsWith("postgresql://")) {
     return { kind: "postgres", url };
   }
-  return { kind: "sqlite", path: process.env.BB_DB_PATH ?? "./data/headcount.db" };
+  if (process.env.BB_DB_PATH) {
+    return { kind: "sqlite", path: process.env.BB_DB_PATH };
+  }
+  // On a serverless host the project directory is read-only, so falling back
+  // to ./data would crash on the first write. /tmp is writable but ephemeral:
+  // the app runs, and `isEphemeralStore()` makes the UI say so plainly rather
+  // than letting a reviewer think the data is persisted.
+  if (process.env.VERCEL) {
+    return { kind: "sqlite", path: "/tmp/headcount.db" };
+  }
+  return { kind: "sqlite", path: "./data/headcount.db" };
+}
+
+/** True when running on a serverless host with no durable database configured. */
+export function isEphemeralStore(): boolean {
+  const url =
+    process.env.BB_DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.DATABASE_URL ?? "";
+  return Boolean(process.env.VERCEL) && !url.startsWith("postgres");
 }
 
 type DbGlobal = { __bbDb?: Promise<Db> };
