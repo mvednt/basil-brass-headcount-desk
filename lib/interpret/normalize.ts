@@ -182,6 +182,19 @@ export function detectAutomated(input: RawInbound, cleaned: string): AutomatedVe
   return { isAutomated: false, kind: null, reason: null };
 }
 
+/**
+ * Pulls the event id out of a subject line.
+ *
+ * Outbound subjects start with `[EV-01]`, but a reply almost never does: mail
+ * clients prepend "Re:", and a forwarded thread "Fwd:", sometimes more than
+ * once and sometimes both. Anchoring on `^\[` meant this matched the mail the
+ * system sent and essentially nothing a guest ever sent back.
+ */
+export function extractEventIdFromSubject(subject: string): string | null {
+  const m = /^(?:\s*(?:re|fwd|fw|aw|sv)\s*:\s*)*\[([^\]]{1,64})\]/i.exec(subject);
+  return m ? m[1].trim() || null : null;
+}
+
 /** Pulls `rsvp+<token>@domain` out of a recipient address. */
 export function extractToken(toAddress: string): string | null {
   const m = /\+([A-Za-z0-9_-]{8,})@/.exec(toAddress);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanBody,
+  extractEventIdFromSubject,
   detectAutomated,
   extractToken,
   htmlToText,
@@ -142,5 +143,36 @@ describe("reply tokens", () => {
 
   it("ignores a too-short suffix", () => {
     expect(extractToken("rsvp+abc@reply.example.com")).toBeNull();
+  });
+});
+
+describe("event id from a subject line", () => {
+  it("reads a subject the system sent", () => {
+    expect(extractEventIdFromSubject("[EV-01] You're invited")).toBe("EV-01");
+  });
+
+  /**
+   * The case that mattered: a guest's reply almost never starts with the
+   * bracket, because the mail client puts "Re:" in front of it.
+   */
+  it.each([
+    ["Re: [EV-01] You're invited", "EV-01"],
+    ["RE: [EV-01] You're invited", "EV-01"],
+    ["re:[EV-01] You're invited", "EV-01"],
+    ["Fwd: [EV-01] You're invited", "EV-01"],
+    ["Re: Re: [EV-01] You're invited", "EV-01"],
+    ["Re: Fwd: [EV-01] You're invited", "EV-01"],
+    ["  Re:  [EV-120] Offsite", "EV-120"],
+  ])("handles %s", (subject, expected) => {
+    expect(extractEventIdFromSubject(subject)).toBe(expected);
+  });
+
+  it("returns null when there is no bracketed id", () => {
+    expect(extractEventIdFromSubject("Re: dinner next week")).toBeNull();
+    expect(extractEventIdFromSubject("")).toBeNull();
+  });
+
+  it("does not pick up a bracket from the middle of a subject", () => {
+    expect(extractEventIdFromSubject("Dinner [not an id] here")).toBeNull();
   });
 });

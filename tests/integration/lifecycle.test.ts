@@ -404,6 +404,55 @@ describe("inbound handling", () => {
 
 // ---------------------------------------------------------------------------
 
+describe("matching an inbound reply", () => {
+  /**
+   * The route a real reply takes when the plus-addressed token does not
+   * survive: match the event from the subject, then the guest from the
+   * sender. Every other inbound test passes an eventPkHint, which skips this
+   * lookup entirely — which is how a broken subject regex went unnoticed.
+   */
+  it("matches on subject and sender when there is no token and no hint", async () => {
+    const db = await openDb(tempDbPath());
+    const event = await seedEvent(db);
+    await launchEvent(db, event.pk);
+    await advanceClock(db, minutes(5));
+
+    const r = await ingestInbound(db, {
+      from: "neha.joshi@example.com",
+      to: "rsvp@reply.basilandbrass.example", // no +token
+      subject: "Re: [EV-01] You're invited: Annual Client Dinner",
+      text: "Yes, I will be there with my wife. She is vegetarian.",
+      signatureVerified: true,
+    });
+
+    expect(r.status).toBe("applied");
+    expect(r.guestId).toBe("G001");
+
+    const g001 = (await listGuests(db, event.pk)).find((g) => g.guestId === "G001")!;
+    expect(g001.rsvpState).toBe("ACCEPTED");
+    expect(g001.partySize).toBe(2);
+    await db.close();
+  });
+
+  it("still does not match a sender who is not on the roster", async () => {
+    const db = await openDb(tempDbPath());
+    const event = await seedEvent(db);
+    await launchEvent(db, event.pk);
+    await advanceClock(db, minutes(5));
+
+    const r = await ingestInbound(db, {
+      from: "stranger@example.com",
+      to: "rsvp@reply.basilandbrass.example",
+      subject: "Re: [EV-01] You're invited",
+      text: "Yes, put me down for four.",
+      signatureVerified: true,
+    });
+
+    expect(r.status).toBe("unmatched");
+    await db.close();
+  });
+});
+
 describe("persistence and recovery", () => {
   it("resumes from disk in a fresh instance", async () => {
     const path = tempDbPath();

@@ -6,7 +6,7 @@ import type { InterpretationResult } from "./schema";
 export * from "./schema";
 export { runChecks } from "./checker";
 export type { CheckerVerdict, CheckResult, CheckedAction, ResolvedDietary } from "./checker";
-export { cleanBody, detectAutomated, extractToken, fullBodyText } from "./normalize";
+export { cleanBody, detectAutomated, extractEventIdFromSubject, extractToken, fullBodyText } from "./normalize";
 export { interpretDeterministic } from "./deterministic";
 export { AnthropicInterpreter, StubInterpreter } from "./model";
 export type { ReplyInterpreter } from "./model";

@@ -21,6 +21,7 @@ import { renderClarification } from "../mail/render";
 import {
   cleanBody,
   detectAutomated,
+  extractEventIdFromSubject,
   extractToken,
   interpretReply,
   runChecks,
@@ -89,7 +90,7 @@ export async function ingestInbound(
   if (!guest) {
     // Fall back to subject prefix + sender, which is how a plain reply from a
     // mail client that drops the plus-address still lands.
-    const subjectEventId = /^\s*\[([^\]]+)\]/.exec(envelope.subject)?.[1] ?? null;
+    const subjectEventId = extractEventIdFromSubject(envelope.subject);
     event = opts.eventPkHint
       ? await getEvent(db, opts.eventPkHint)
       : subjectEventId
