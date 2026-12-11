@@ -366,6 +366,28 @@ The pooled string is required because the driver runs in a serverless function. 
 prepared statements, so transaction-mode pooling is safe. The schema is created on first request —
 every statement is `IF NOT EXISTS`, so migration is idempotent and needs no separate step.
 
+### Put the functions next to the database
+
+`vercel.json` pins `regions: ["bom1"]` (Mumbai) because the Supabase project
+is in `ap-south-1` (Mumbai). This is not a micro-optimisation, and it was the
+single biggest performance fact in the whole build.
+
+Vercel defaults to `iad1` (Washington DC). Measured against the real database:
+
+| | |
+| --- | --- |
+| Round trip, function co-located with the database | **9 ms** |
+| Queries the full guided scenario issues | **244** |
+| Total, co-located | **4.1 s** |
+| The same 244 queries at `iad1` -> `ap-south-1` latency | **~54 s** |
+
+A request that takes four seconds in-region takes the better part of a minute
+across the planet, and that is what was exhausting the 60-second function
+limit. Three rounds of reducing the query count helped and could never have
+been enough: the problem was 220 ms per query, not the number of them.
+
+**If you move the database, move the region with it.**
+
 ### Scheduling, honestly
 
 `vercel.json` registers a daily cron, because Vercel's Hobby plan caps cron frequency at once per
