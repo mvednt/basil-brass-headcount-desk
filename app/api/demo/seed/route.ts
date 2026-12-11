@@ -2,7 +2,7 @@ import { getConfig } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { fail, ok, serverError } from "@/lib/api";
 import { advanceToClose, runGuidedScenario } from "@/lib/demo/scenario";
-import { getEventByBusinessId } from "@/lib/domain/events";
+import { deleteEventCascade, getEventByBusinessId } from "@/lib/domain/events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +29,8 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       includeEdgeCases?: boolean;
       runToClose?: boolean;
+      /** Clear the existing demo event first, so the scenario can replay. */
+      reset?: boolean;
     };
 
     const db = await getDb();
@@ -37,7 +39,13 @@ export async function POST(request: Request) {
     // second EV-01 anyway, and re-running the scenario on top of a live event
     // is not what anyone means by clicking the button again.
     const existing = await getEventByBusinessId(db, "EV-01");
-    if (existing) {
+
+    // Replaying the demo is a reasonable thing to want, and a seed that was
+    // cut short leaves an event behind that would otherwise block every
+    // later attempt.
+    if (existing && body.reset) {
+      await deleteEventCascade(db, existing.pk);
+    } else if (existing) {
       return ok({
         eventPk: existing.pk,
         eventId: existing.eventId,

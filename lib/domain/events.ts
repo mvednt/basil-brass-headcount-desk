@@ -220,3 +220,30 @@ export async function markClosed(
 export function isEventClosedForGuests(e: EventRecord): boolean {
   return e.status === "CLOSED" || e.status === "CLOSING" || e.status === "CLOSE_FAILED";
 }
+
+/**
+ * Removes an event and everything hanging off it.
+ *
+ * Demo-only housekeeping: it lets the guided scenario be re-run, and stops a
+ * seed that was cut short (a serverless timeout, say) from leaving a
+ * half-built event that blocks the next attempt. Ordinary operation never
+ * deletes an event — a closed one is the record of what happened.
+ */
+export async function deleteEventCascade(db: Db, eventPk: string): Promise<void> {
+  await db.tx(async (tx) => {
+    for (const table of [
+      "dietary_claims",
+      "interpretations",
+      "state_changes",
+      "inbound_messages",
+      "snapshots",
+      "outbox",
+      "jobs",
+      "guests",
+      "audit_log",
+    ]) {
+      await tx.run(`DELETE FROM ${table} WHERE event_pk = ?`, [eventPk]);
+    }
+    await tx.run(`DELETE FROM events WHERE id = ?`, [eventPk]);
+  });
+}
