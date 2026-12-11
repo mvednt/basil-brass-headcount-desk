@@ -72,23 +72,30 @@ export async function createEvent(db: Db, input: CreateEventInput): Promise<Crea
       ],
     );
 
-    for (const g of input.guests) {
+    // One statement for the whole roster. A row per round trip is invisible
+    // on local SQLite and costs a network hop each on a remote Postgres,
+    // which a 120-guest upload feels immediately.
+    const CHUNK = 100;
+    for (let i = 0; i < input.guests.length; i += CHUNK) {
+      const chunk = input.guests.slice(i, i + CHUNK);
+      const values = chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_REPLY')").join(", ");
+      const params = chunk.flatMap((g) => [
+        newId(),
+        pk,
+        g.guestId,
+        g.name,
+        g.email,
+        g.vip,
+        g.rowIndex,
+        g.sourceRowNumber,
+        newReplyToken(),
+      ]);
       await tx.run(
         `INSERT INTO guests (
            id, event_pk, guest_id, name, email, vip, row_index, source_row_number,
            reply_token, rsvp_state
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_REPLY')`,
-        [
-          newId(),
-          pk,
-          g.guestId,
-          g.name,
-          g.email,
-          g.vip,
-          g.rowIndex,
-          g.sourceRowNumber,
-          newReplyToken(),
-        ],
+         ) VALUES ${values}`,
+        params,
       );
     }
 

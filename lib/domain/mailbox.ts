@@ -82,16 +82,28 @@ export async function claimQueuedMessages(
       LIMIT ?`,
     [nowMs, limit],
   );
-  const claimed: OutboxRecord[] = [];
-  for (const row of candidates) {
-    const rec = rowToOutbox(row);
-    const r = await db.run(
-      `UPDATE outbox SET status = 'SENDING', attempts = attempts + 1 WHERE id = ? AND status = 'QUEUED'`,
-      [rec.pk],
-    );
-    if (r.changes === 1) claimed.push({ ...rec, status: "SENDING", attempts: rec.attempts + 1 });
-  }
-  return claimed;
+  if (candidates.length === 0) return [];
+
+  // Same reasoning as the job claim: one statement, and RETURNING says which
+  // rows this caller won, so two concurrent dispatchers still cannot both
+  // send the same message.
+  const ids = candidates.map((r) => String((r as { id: unknown }).id));
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const won = await db.all<{ id: string }>(
+    `UPDATE outbox SET status = 'SENDING', attempts = attempts + 1
+      WHERE id IN (${placeholders}) AND status = 'QUEUED'
+      RETURNING id`,
+    ids,
+  );
+
+  const wonIds = new Set(won.map((r) => String(r.id)));
+  return candidates
+    .filter((r) => wonIds.has(String((r as { id: unknown }).id)))
+    .map((row) => {
+      const rec = rowToOutbox(row);
+      return { ...rec, status: "SENDING" as const, attempts: rec.attempts + 1 };
+    });
 }
 
 export async function markSent(

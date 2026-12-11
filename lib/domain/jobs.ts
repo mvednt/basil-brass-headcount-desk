@@ -64,27 +64,41 @@ export async function claimDueJobs(
     [nowMs, nowMs, limit],
   );
 
-  const claimed: { job: JobRecord; claimToken: string }[] = [];
-  for (const row of candidates) {
-    const job = rowToJob(row);
-    const claimToken = newId();
-    const r = await db.run(
-      `UPDATE jobs
-          SET status = 'CLAIMED',
-              claim_token = ?,
-              claimed_at_ms = ?,
-              claim_expires_ms = ?,
-              attempts = attempts + 1
-        WHERE id = ?
-          AND status = ?
-          AND (claim_token IS NULL OR claim_token = ?)`,
-      [claimToken, nowMs, nowMs + CLAIM_TTL_MS, job.pk, job.status, job.claimToken],
-    );
-    if (r.changes === 1) {
-      claimed.push({ job: { ...job, attempts: job.attempts + 1, claimToken }, claimToken });
-    }
-  }
-  return claimed;
+  if (candidates.length === 0) return [];
+
+  // One statement claims the whole batch. The compare-and-swap guarantee is
+  // unchanged: the WHERE clause still re-checks each row's state, and
+  // RETURNING reports exactly which rows this caller actually won, so a
+  // competing tick that claimed one first simply does not get it back.
+  // Previously this was an UPDATE per row, which is a network round trip each
+  // on a remote Postgres.
+  const claimToken = newId();
+  const ids = candidates.map((r) => String((r as { id: unknown }).id));
+  const placeholders = ids.map(() => "?").join(", ");
+
+  const won = await db.all<{ id: string }>(
+    `UPDATE jobs
+        SET status = 'CLAIMED',
+            claim_token = ?,
+            claimed_at_ms = ?,
+            claim_expires_ms = ?,
+            attempts = attempts + 1
+      WHERE id IN (${placeholders})
+        AND (
+          status = 'PENDING'
+          OR (status = 'CLAIMED' AND claim_expires_ms IS NOT NULL AND claim_expires_ms < ?)
+        )
+      RETURNING id`,
+    [claimToken, nowMs, nowMs + CLAIM_TTL_MS, ...ids, nowMs],
+  );
+
+  const wonIds = new Set(won.map((r) => String(r.id)));
+  return candidates
+    .filter((r) => wonIds.has(String((r as { id: unknown }).id)))
+    .map((row) => {
+      const job = rowToJob(row);
+      return { job: { ...job, attempts: job.attempts + 1, claimToken }, claimToken };
+    });
 }
 
 export async function completeJob(

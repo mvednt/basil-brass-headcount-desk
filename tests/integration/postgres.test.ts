@@ -79,6 +79,46 @@ describe.skipIf(!URL_)("the workflow on Postgres", () => {
     expect(row?.value).toBe("before");
   });
 
+  /**
+   * The batch claim replaced an UPDATE per row. That was the mechanism
+   * stopping two ticks from running the same job, so it needs a test that
+   * genuinely contends for the same rows on a real server.
+   */
+  it("gives each due job to exactly one of two concurrent claimers", async () => {
+    const { claimDueJobs, enqueueJob } = await import("@/lib/domain/jobs");
+    await db.exec(`DELETE FROM jobs`);
+
+    for (let i = 0; i < 24; i += 1) {
+      await enqueueJob(db, {
+        eventPk: "race-event",
+        kind: "REMINDER",
+        payload: { n: i },
+        dueAtMs: 1_000,
+        idempotencyKey: `race-${i}`,
+        createdAtMs: 0,
+      });
+    }
+
+    const [a, b] = await Promise.all([
+      claimDueJobs(db, 2_000, 50),
+      claimDueJobs(db, 2_000, 50),
+    ]);
+
+    const idsA = a.map((c) => c.job.pk);
+    const idsB = b.map((c) => c.job.pk);
+    const overlap = idsA.filter((id) => idsB.includes(id));
+
+    expect(overlap, "a job was handed to both claimers").toEqual([]);
+    expect(new Set([...idsA, ...idsB]).size).toBe(24);
+
+    const left = await db.get<{ n: string }>(
+      `SELECT count(*)::text AS n FROM jobs WHERE status = 'PENDING'`,
+    );
+    expect(Number(left?.n)).toBe(0);
+
+    await db.exec(`DELETE FROM jobs`);
+  }, 60_000);
+
   it("runs the guided scenario to a released host report", async () => {
     const scenario = await runGuidedScenario(db);
     await advanceToClose(db, scenario);

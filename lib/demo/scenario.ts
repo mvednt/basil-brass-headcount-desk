@@ -246,14 +246,29 @@ export async function advanceToClose(
   scenario: ScenarioResult,
   opts: { transport?: MailTransport; stepMinutes?: number } = {},
 ): Promise<void> {
-  const stepMs = (opts.stepMinutes ?? 10) * 60_000;
+  // Jump to the next moment something is actually due, rather than stepping
+  // through fixed intervals. A 120-minute window used to cost 12 ticks of
+  // mostly-empty work; with two reminder slots it now costs two or three.
+  // Nothing observes the instants in between, and skipping them cannot skip a
+  // job: every due job is still claimed by the tick that follows the jump.
   let current = await now(db);
 
-  while (current < scenario.cutoffAtMs) {
-    const remaining = scenario.cutoffAtMs - current;
-    await advanceClock(db, Math.min(stepMs, remaining));
+  for (let guard = 0; guard < 50; guard += 1) {
+    if (current >= scenario.cutoffAtMs) break;
+    const next = await db.get<{ due: unknown }>(
+      `SELECT MIN(due_at_ms) AS due FROM jobs
+        WHERE event_pk = ? AND status = 'PENDING'
+          AND due_at_ms > ? AND due_at_ms < ?`,
+      [scenario.eventPk, current, scenario.cutoffAtMs],
+    );
+    if (next?.due === null || next?.due === undefined) break;
+    await advanceClock(db, Number(next.due) - current);
     await tick(db, { transport: opts.transport, force: true });
     current = await now(db);
+  }
+
+  if (current < scenario.cutoffAtMs) {
+    await advanceClock(db, scenario.cutoffAtMs - current);
   }
 
   // One millisecond past the exclusive cutoff, then close.
