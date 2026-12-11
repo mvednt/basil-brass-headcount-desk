@@ -1,5 +1,5 @@
 import type { Db } from "./db/driver";
-import { getState, setState } from "./state";
+import { getStates, setStates } from "./state";
 
 /**
  * Virtual clock.
@@ -31,12 +31,11 @@ const K_ANCHOR_VIRTUAL = "clock.anchor_virtual_ms";
 const K_RATE = "clock.rate";
 
 export async function getClockState(db: Db): Promise<ClockState> {
-  const [mode, ar, av, rate] = await Promise.all([
-    getState(db, K_MODE),
-    getState(db, K_ANCHOR_REAL),
-    getState(db, K_ANCHOR_VIRTUAL),
-    getState(db, K_RATE),
-  ]);
+  const state = await getStates(db, [K_MODE, K_ANCHOR_REAL, K_ANCHOR_VIRTUAL, K_RATE]);
+  const mode = state.get(K_MODE);
+  const ar = state.get(K_ANCHOR_REAL);
+  const av = state.get(K_ANCHOR_VIRTUAL);
+  const rate = state.get(K_RATE);
 
   if (!mode || ar === undefined || av === undefined) {
     const real = Date.now();
@@ -59,13 +58,16 @@ export async function getClockState(db: Db): Promise<ClockState> {
 }
 
 async function writeClockState(db: Db, s: ClockState): Promise<void> {
-  const real = Date.now();
-  await Promise.all([
-    setState(db, K_MODE, s.mode, real),
-    setState(db, K_ANCHOR_REAL, String(s.anchorRealMs), real),
-    setState(db, K_ANCHOR_VIRTUAL, String(s.anchorVirtualMs), real),
-    setState(db, K_RATE, String(s.rate), real),
-  ]);
+  await setStates(
+    db,
+    [
+      { key: K_MODE, value: s.mode },
+      { key: K_ANCHOR_REAL, value: String(s.anchorRealMs) },
+      { key: K_ANCHOR_VIRTUAL, value: String(s.anchorVirtualMs) },
+      { key: K_RATE, value: String(s.rate) },
+    ],
+    Date.now(),
+  );
 }
 
 export function computeNow(s: ClockState, realNowMs = Date.now()): number {

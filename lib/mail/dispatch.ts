@@ -11,7 +11,7 @@ import {
   markFailed,
   markSent,
 } from "../domain/mailbox";
-import { GUEST_MESSAGE_KINDS, type OutboxRecord } from "../domain/types";
+import { GUEST_MESSAGE_KINDS, type GuestRecord, type OutboxRecord } from "../domain/types";
 import { getTransport, type MailTransport } from "./transport";
 
 /**
@@ -61,8 +61,11 @@ export async function dispatchOutbox(
     ambiguous: 0,
   };
 
+  // The guest is loaded once per message and handed to both the policy check
+  // and the reply-address builder, which used to fetch the same row twice.
   for (const msg of claimed) {
-    const block = await policyBlockReason(db, msg, nowMs);
+    const guest = msg.guestPk ? await getGuest(db, msg.guestPk) : null;
+    const block = await policyBlockReason(db, msg, nowMs, guest);
     if (block) {
       await markBlocked(db, msg.pk, block);
       await logAudit(db, {
@@ -82,10 +85,13 @@ export async function dispatchOutbox(
       subject: msg.subject,
       body: msg.bodyText,
       idempotencyKey: msg.idempotencyKey,
-      replyTo: await replyAddressFor(db, msg, config.replyDomain),
+      replyTo: guest ? `rsvp+${guest.replyToken}@${config.replyDomain}` : undefined,
     });
 
-    const after = await now(db);
+    // One clock read for the batch. Re-reading per message cost four round
+    // trips each before the clock was batched, and still costs one, to record
+    // instants that differ by milliseconds.
+    const after = nowMs;
 
     if (result.ok) {
       await markSent(db, msg.pk, result.providerMessageId ?? null, after);
@@ -138,6 +144,7 @@ async function policyBlockReason(
   db: Db,
   msg: OutboxRecord,
   nowMs: number,
+  guest: GuestRecord | null,
 ): Promise<string | null> {
   const config = getConfig();
 
@@ -162,7 +169,6 @@ async function policyBlockReason(
 
   if (isGuestMessage) {
     if (!msg.guestPk) return "Guest message with no guest.";
-    const guest = await getGuest(db, msg.guestPk);
     if (!guest) return "Guest no longer exists.";
 
     // The latched suppression check. This is the guarantee that a reminder
@@ -201,14 +207,3 @@ async function policyBlockReason(
   return null;
 }
 
-/** Per-guest reply address so an inbound message can be matched to a token. */
-async function replyAddressFor(
-  db: Db,
-  msg: OutboxRecord,
-  replyDomain: string,
-): Promise<string | undefined> {
-  if (!msg.guestPk) return undefined;
-  const guest = await getGuest(db, msg.guestPk);
-  if (!guest) return undefined;
-  return `rsvp+${guest.replyToken}@${replyDomain}`;
-}
