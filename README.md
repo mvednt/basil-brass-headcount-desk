@@ -64,9 +64,17 @@ Measured results from the run, printed by the suite itself:
 The UI was opened in a browser and exercised by hand as well as by Playwright; the screenshots in
 `docs/screenshots/` are from that verified run.
 
-**Not verified** — see [Known limitations](#known-limitations) for the full list: live Resend
-send/receive, the live Anthropic model path, SMTP/Mailpit, and the Postgres driver against a real
-Supabase instance.
+**Verified live, end to end, on the deployed site** (14 Dec 2026, mailbox
+`…@pg27.mesaschool.co`): a 2-guest roster uploaded by HTTP, both invitations delivered to a real
+inbox about 4 seconds later; a free-text reply — *"Yes, I'll be there with my wife. She's
+vegetarian."* — polled from Gmail, interpreted as `ACCEPTED`, party of 2, with the dietary
+requirement attributed to the companion rather than the guest and grounded in the quoted span; the
+window closed with all nine release checks passing; the host's final headcount and a VIP escalation
+both delivered. A junk file and a workbook with no `Event` sheet were each rejected with `422`,
+named errors, and `guestEmailsSent: 0`.
+
+**Not verified** — see [Known limitations](#known-limitations) for the full list: the live
+Anthropic model path, Resend, and SMTP/Mailpit.
 
 ---
 
@@ -241,13 +249,30 @@ all agree on what time it is.
 | Mode | Needs | Behaviour |
 | --- | --- | --- |
 | `simulated` (default) | nothing | The outbox table *is* the mailbox, rendered by the same templates and dispatched through the same code path. No socket is opened, so no real email can leave. |
+| `gmail` | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, then connect a mailbox at `/settings` | **The deployed mode.** Sends over the Gmail REST API (not SMTP, which Vercel blocks) and reads replies by polling the same mailbox on every scheduler tick. Needs no domain, no DNS and no inbound webhook. |
 | `smtp` | `BB_SMTP_HOST` | For local capture with Mailpit. Vercel blocks most outbound SMTP, so this is a local-only mode. |
 | `resend` | `BB_RESEND_API_KEY` | Send idempotency via the documented `Idempotency-Key` header; inbound via a Svix-signed webhook that must verify before intake. |
 
 A misconfigured real transport is reported as an actionable error and the app falls back to
 simulation *at startup* — it never switches transports mid-event. For any non-simulated transport,
 `BB_ALLOWED_TEST_RECIPIENTS` is a hard rail: a message addressed outside the list is blocked and
-recorded, never sent.
+recorded, never sent. **On this deployment it is deliberately unset**, so that a reviewer can upload
+a roster containing their own address and actually receive the invitation; the trade-off is that
+anyone who reaches the public URL can make the desk email an address of their choosing, bounded only
+by the mailbox's own sending quota. Set it to a fixed list for any other use.
+
+**The reply channel is plus-addressing.** Each guest's `Reply-To` is
+`you+<24-char token>@your-domain`, which Gmail delivers to `you@your-domain`. That gives every guest
+a distinct, unguessable reply address with no MX records and no verified domain. The token is
+case-sensitive and is matched as sent; an address carrying a token but belonging to any other
+mailbox is ignored, so nobody can mint `guest+<token>@their-own-domain` and impersonate a guest. A
+reply whose sender is not the guest's roster address is recorded and rejected as `sender_mismatch`.
+
+**The clock is real here.** The virtual clock that makes a 45-minute window reviewable in seconds
+belongs to Simulation mode only: when a real transport is active, time is read from the wall clock
+whatever is stored, and the demo controls that move it are gone. "Close now" therefore brings the
+event's own deadline forward to that moment and records that a human did it — release check 2 still
+requires the snapshot to be at or after its own cutoff.
 
 ### Reply interpretation
 
@@ -356,11 +381,14 @@ is needed for data to survive between requests.
 | --- | --- | --- |
 | `BB_DATABASE_URL` | **yes, for persistence** | Supabase **pooled** connection string, port 6543, as the `headcount_app` role. Without it the app falls back to `/tmp` and says on screen that storage is not durable. |
 | `BB_PG_SCHEMA` | no (`headcount`) | Already set. |
-| `BB_MAIL_TRANSPORT` | no (`simulated`) | Already set. Nothing can send real mail in this mode. |
+| `BB_MAIL_TRANSPORT` | no (`simulated`) | Set to `gmail` on this deployment. In `simulated`, nothing can send real mail. |
 | `BB_MODEL_PROVIDER` | no (`deterministic`) | Already set. Pattern interpreter only. |
 | `CRON_SECRET` | no | If set, the cron endpoint requires a matching bearer token. |
 | `BB_ANTHROPIC_API_KEY` | **optional** | Only to enable the model path for replies the patterns cannot support. Everything still works without it. |
-| `BB_RESEND_API_KEY` + `BB_RESEND_INBOUND_SECRET` | **optional** | Only to send and receive real email. Set `BB_ALLOWED_TEST_RECIPIENTS` alongside them. |
+| `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` | **yes, for real email** | A Google OAuth 2.0 Web application client whose redirect URI is `<base>/api/google/callback`. Then connect the mailbox once at `/settings`. |
+| `BB_ADMIN_KEY` | **yes, with `gmail`** | Gates connecting and disconnecting the mailbox at `/settings`. Read from the form body rather than the query string, so it stays out of access logs and browser history. |
+| `BB_PUBLIC_BASE_URL` | **yes, with `gmail`** | The deployed origin. Used to build the OAuth redirect URI, which must match Google's registration exactly. |
+| `BB_RESEND_API_KEY` + `BB_RESEND_INBOUND_SECRET` | **optional** | An alternative to `gmail`, unverified here. Set `BB_ALLOWED_TEST_RECIPIENTS` alongside them. |
 
 The pooled string is required because the driver runs in a serverless function. It issues no named
 prepared statements, so transaction-mode pooling is safe. The schema is created on first request —
@@ -410,9 +438,16 @@ and every effect is keyed.
 
 Stated plainly rather than buried.
 
+- **Unattended scheduling does not run on this plan.** Vercel's Hobby plan allows one cron
+  invocation per day, so reminders and the deadline close do not fire on their own overnight. The
+  desk's heartbeat drives the same idempotent `tick` while a page is open, which covers a reviewer
+  working through an event start to finish, and the close can be triggered on demand — but a roster
+  left alone for an hour will not chase anybody. One `vercel.json` edit and a Pro plan make the
+  cron run every minute; nothing else changes.
 - **Live Resend send and inbound round-trip is unverified.** The adapter and the Svix signature
-  verification are written and unit-reachable, but no authorised credentials or test recipients
-  were available, so no real message has been sent or received.
+  verification are written and unit-reachable, but no authorised credentials were available, so no
+  real message has been sent or received through Resend. Real email on this deployment goes through
+  the `gmail` transport, which *is* verified end to end.
 - **The live Anthropic model path is unverified.** The adapter, prompt, tool schema, timeout and
   fallback are implemented and the fallback branches are tested with a stub, but no live API call
   has been made. A stub success is never treated as evidence the live provider works, and the
