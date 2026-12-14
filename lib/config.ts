@@ -10,7 +10,7 @@
  * mid-event is exactly the failure the brief forbids.
  */
 
-export type MailTransportKind = "simulated" | "smtp" | "resend";
+export type MailTransportKind = "simulated" | "smtp" | "resend" | "gmail";
 export type ModelProviderKind = "deterministic" | "anthropic";
 
 export interface ConfigProblem {
@@ -21,6 +21,8 @@ export interface ConfigProblem {
 export interface AppConfig {
   mailTransport: MailTransportKind;
   mailFrom: string;
+  /** Display name on outbound mail. The Gmail transport can set only this. */
+  mailFromName: string;
   /**
    * Hard rail for non-simulated transports. When set, any outbound message
    * addressed outside this list is blocked and recorded, never delivered.
@@ -29,6 +31,10 @@ export interface AppConfig {
 
   smtp: { host: string; port: number; user?: string; pass?: string; secure: boolean } | null;
   resend: { apiKey: string; inboundSecret?: string } | null;
+  /** OAuth client for the Gmail transport. The refresh token lives in the database, not here. */
+  google: { clientId: string; clientSecret: string } | null;
+  /** Gates connecting and disconnecting the sending mailbox. */
+  adminKey?: string;
 
   modelProvider: ModelProviderKind;
   modelTimeoutMs: number;
@@ -67,12 +73,14 @@ export function readConfig(): AppConfig {
   const problems: ConfigProblem[] = [];
 
   const transportRaw = (env("BB_MAIL_TRANSPORT") ?? "simulated").toLowerCase();
-  let mailTransport: MailTransportKind =
-    transportRaw === "smtp" || transportRaw === "resend" ? transportRaw : "simulated";
-  if (!["simulated", "smtp", "resend"].includes(transportRaw)) {
+  const known: string[] = ["simulated", "smtp", "resend", "gmail"];
+  let mailTransport: MailTransportKind = known.includes(transportRaw)
+    ? (transportRaw as MailTransportKind)
+    : "simulated";
+  if (!known.includes(transportRaw)) {
     problems.push({
       field: "BB_MAIL_TRANSPORT",
-      message: `Unknown transport "${transportRaw}". Expected simulated, smtp or resend. Falling back to simulated.`,
+      message: `Unknown transport "${transportRaw}". Expected simulated, smtp, resend or gmail. Falling back to simulated.`,
     });
   }
 
@@ -114,6 +122,31 @@ export function readConfig(): AppConfig {
     }
   }
 
+  // The Gmail transport needs an OAuth client here; the mailbox itself is
+  // connected at runtime and its refresh token is stored in the database.
+  let google: AppConfig["google"] = null;
+  if (mailTransport === "gmail") {
+    const clientId = env("GOOGLE_CLIENT_ID");
+    const clientSecret = env("GOOGLE_CLIENT_SECRET");
+    if (!clientId || !clientSecret) {
+      problems.push({
+        field: "GOOGLE_CLIENT_ID",
+        message:
+          "Gmail transport selected but GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not both set. Falling back to simulated.",
+      });
+      mailTransport = "simulated";
+    } else {
+      google = { clientId, clientSecret };
+      if (!env("BB_ADMIN_KEY")) {
+        problems.push({
+          field: "BB_ADMIN_KEY",
+          message:
+            "Gmail transport is configured without BB_ADMIN_KEY. Anyone who can reach this deployment could then connect or disconnect the sending mailbox.",
+        });
+      }
+    }
+  }
+
   const modelRaw = (env("BB_MODEL_PROVIDER") ?? "deterministic").toLowerCase();
   let modelProvider: ModelProviderKind = modelRaw === "anthropic" ? "anthropic" : "deterministic";
   const anthropicApiKey = env("BB_ANTHROPIC_API_KEY") ?? env("ANTHROPIC_API_KEY");
@@ -142,9 +175,12 @@ export function readConfig(): AppConfig {
   return {
     mailTransport,
     mailFrom: env("BB_MAIL_FROM") ?? "headcount@basilandbrass.example",
+    mailFromName: env("BB_MAIL_FROM_NAME") ?? "Basil & Brass Headcount Desk",
     allowedTestRecipients,
     smtp,
     resend,
+    google,
+    adminKey: env("BB_ADMIN_KEY"),
     modelProvider,
     modelTimeoutMs: intEnv("BB_MODEL_TIMEOUT_MS", 8000),
     anthropicApiKey,

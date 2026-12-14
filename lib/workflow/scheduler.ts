@@ -12,6 +12,7 @@ import type { MailTransport } from "../mail/transport";
 import { renderReminder } from "../mail/render";
 import { closeEvent } from "./close";
 import { MAX_REMINDERS } from "./launch";
+import { pollGmailReplies, type PollSummary } from "../gmail/poll";
 
 export interface TickSummary {
   ranAt: number;
@@ -22,6 +23,8 @@ export interface TickSummary {
   dispatch: DispatchSummary;
   closed: string[];
   skippedBecauseBusy?: boolean;
+  /** Present when the Gmail transport is active: what polling the mailbox found. */
+  inbound?: PollSummary;
 }
 
 /**
@@ -64,6 +67,24 @@ export async function tick(
   g.__bbTickRunning = true;
 
   try {
+    // Replies first. A guest who answered a moment ago should be counted
+    // before this tick decides whether to chase them or close the event.
+    // A mailbox that is unreachable must not stop reminders and closes, so
+    // the failure is recorded and the tick continues.
+    let inbound: PollSummary | undefined;
+    try {
+      inbound = await pollGmailReplies(db);
+    } catch (err) {
+      inbound = {
+        scanned: 0,
+        applied: 0,
+        ignored: 0,
+        duplicate: 0,
+        unmatched: 0,
+        skipped: err instanceof Error ? err.message : String(err),
+      };
+    }
+
     const nowMs = await now(db);
     const claimed = await claimDueJobs(db, nowMs, opts.limit ?? 50);
 
@@ -106,6 +127,7 @@ export async function tick(
       jobsSkipped: skipped,
       dispatch,
       closed,
+      inbound,
     };
   } finally {
     g.__bbTickRunning = false;

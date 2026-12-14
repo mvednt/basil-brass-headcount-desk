@@ -1,4 +1,5 @@
 import { getConfig, type AppConfig } from "../../config";
+import { GmailTransport } from "./gmail";
 import { ResendTransport } from "./resend";
 import { SimulatedTransport } from "./simulated";
 import { SmtpTransport } from "./smtp";
@@ -7,6 +8,7 @@ import type { MailTransport } from "./types";
 export type { MailTransport, OutgoingMessage, SendResult } from "./types";
 export { SimulatedTransport } from "./simulated";
 export { ResendTransport } from "./resend";
+export { GmailTransport } from "./gmail";
 export { SmtpTransport } from "./smtp";
 
 /**
@@ -19,6 +21,8 @@ export { SmtpTransport } from "./smtp";
  */
 export function createTransport(config: AppConfig = getConfig()): MailTransport {
   switch (config.mailTransport) {
+    case "gmail":
+      return new GmailTransport(config.mailFromName);
     case "resend":
       return new ResendTransport({ apiKey: config.resend!.apiKey });
     case "smtp":

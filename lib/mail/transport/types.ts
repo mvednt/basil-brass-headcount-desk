@@ -30,7 +30,7 @@ export interface SendResult {
 }
 
 export interface MailTransport {
-  readonly kind: "simulated" | "smtp" | "resend";
+  readonly kind: "simulated" | "smtp" | "resend" | "gmail";
   send(msg: OutgoingMessage): Promise<SendResult>;
   /** Called once at startup so a misconfiguration surfaces before a launch. */
   verify?(): Promise<{ ok: boolean; error?: string }>;

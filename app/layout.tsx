@@ -40,6 +40,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
 
             <div className="ml-auto flex items-center gap-1.5">
+              <Link
+                href="/settings"
+                className="mr-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-ink-faint)] underline-offset-4 hover:text-[var(--color-ink)] hover:underline"
+              >
+                Mailbox
+              </Link>
               {config.isSimulation ? (
                 <span
                   className="bb-pill bb-pill-waitlisted"
