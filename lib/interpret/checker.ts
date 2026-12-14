@@ -80,6 +80,12 @@ function containsSpan(haystack: string, needle: string): boolean {
   return norm(haystack).includes(norm(needle));
 }
 
+/**
+ * The largest party one guest can credibly bring. A count above this, and only
+ * when it also exceeds the venue, is treated as unreadable rather than large.
+ */
+const MAX_PLAUSIBLE_PARTY = 10;
+
 export function runChecks(input: CheckerInput): CheckerVerdict {
   const { event, guest, inbound, proposal } = input;
   const checks: CheckResult[] = [];
@@ -194,9 +200,21 @@ export function runChecks(input: CheckerInput): CheckerVerdict {
     if (!proposal.partySizeKnown && proposal.partySize !== null) {
       consistencyProblems.push("party size marked unknown but a number was given");
     }
-    if ((proposal.partySize ?? 0) > event.venueCapacity) {
+    // A party that simply does not fit is NOT an inconsistent reply. The brief
+    // is explicit that overflow is seated by rule and the rest waitlisted —
+    // "everyone who doesn't fit is told clearly that they are on the waitlist"
+    // — so refusing it here turned a guest who answered perfectly clearly into
+    // a clarification, and then, once the window closed, into a decline. That
+    // is the allocator's decision to make, not the interpreter's.
+    //
+    // What stays the interpreter's business is a count that cannot be true:
+    // one guest claiming a party larger than any plus-one group AND larger
+    // than the whole venue is a misread or a manipulation, not an RSVP. The
+    // fake-authority fixture ("confirm my party of 50") lands here.
+    const claimed = proposal.partySize ?? 0;
+    if (claimed > MAX_PLAUSIBLE_PARTY && claimed > event.venueCapacity) {
       consistencyProblems.push(
-        `party of ${proposal.partySize} exceeds the venue capacity of ${event.venueCapacity}`,
+        `party of ${claimed} is larger than any plausible plus-one group and exceeds the venue capacity of ${event.venueCapacity}`,
       );
     }
 

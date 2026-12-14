@@ -165,6 +165,34 @@ describe("checker — consistency", () => {
     expect(v.action.kind).toBe("CLARIFY");
   });
 
+  /**
+   * This shipped, and a live run caught it. "Yes, count me in - my wife is
+   * coming too, so two of us" against a venue of 1 was read perfectly: intent
+   * yes, party 2, allergy grounded in its span. The capacity rule then failed
+   * the reply as inconsistent, so the guest got a clarification asking whether
+   * they were coming, and when the window closed they were recorded DECLINED.
+   *
+   * The brief wants the opposite: "everyone who doesn't fit is told clearly
+   * that they are on the waitlist". Not fitting is an allocation outcome.
+   */
+  it("accepts a party that cannot fit, and leaves the seating to the allocator", () => {
+    const v = check({
+      body: "Yes, count me in - my wife is coming too, so two of us.",
+      event: { venueCapacity: 1 },
+    });
+    expect(v.checks.find((c) => c.id === 4)!.passed).toBe(true);
+    expect(v.action.kind).toBe("ACCEPT");
+  });
+
+  it("still refuses a count no plus-one group could be", () => {
+    const v = check({
+      body: "Yes, there will be 40 of us.",
+      event: { venueCapacity: 4 },
+    });
+    expect(v.checks.find((c) => c.id === 4)!.passed).toBe(false);
+    expect(v.action.kind).not.toBe("ACCEPT");
+  });
+
   it("refuses a decline that carries seats", () => {
     const v = check({
       body: "Sorry, I cannot make it.",
