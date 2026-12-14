@@ -25,6 +25,9 @@ interface UploadResponse {
   hostEmail?: string | null;
   notifiedHost?: boolean;
   duplicate?: boolean;
+  launched?: boolean;
+  invitesSent?: number;
+  launchError?: string | null;
 }
 
 export function UploadForm({ canSeedDemo }: { canSeedDemo: boolean }) {
@@ -34,6 +37,7 @@ export function UploadForm({ canSeedDemo }: { canSeedDemo: boolean }) {
   const [result, setResult] = useState<UploadResponse | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [reviewFirst, setReviewFirst] = useState(false);
 
   async function upload(file: File) {
     setBusy("upload");
@@ -42,6 +46,7 @@ export function UploadForm({ canSeedDemo }: { canSeedDemo: boolean }) {
     try {
       const body = new FormData();
       body.append("workbook", file);
+      body.append("review", reviewFirst ? "true" : "false");
       const res = await fetch("/api/upload", { method: "POST", body });
       const json = (await res.json()) as UploadResponse;
       setResult(json);
@@ -81,7 +86,9 @@ export function UploadForm({ canSeedDemo }: { canSeedDemo: boolean }) {
         <div className="bb-panel-head">
           <p className="bb-label">Guest list</p>
           <p className="text-[12px] text-[var(--color-ink-faint)]">
-            Nothing is sent until you review and launch
+            {reviewFirst
+              ? "Nothing is sent until you review and launch"
+              : "Invitations go out as soon as the file passes checking"}
           </p>
         </div>
 
@@ -109,6 +116,16 @@ export function UploadForm({ canSeedDemo }: { canSeedDemo: boolean }) {
             whole file is checked before an event is created, so a bad list sends nothing to
             anybody.
           </p>
+
+          <label className="flex items-center gap-2 text-[12.5px] text-[var(--color-ink-soft)]">
+            <input
+              type="checkbox"
+              checked={reviewFirst}
+              onChange={(e) => setReviewFirst(e.target.checked)}
+              className="h-3.5 w-3.5 accent-[var(--color-basil)]"
+            />
+            Let me review the roster before anything is sent
+          </label>
 
           <input
             ref={inputRef}

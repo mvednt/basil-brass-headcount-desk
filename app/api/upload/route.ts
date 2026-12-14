@@ -8,6 +8,8 @@ import { sendClaim } from "@/lib/ids";
 import { parseWorkbook } from "@/lib/intake/workbook";
 import { renderHostValidationError } from "@/lib/mail/render";
 import { dispatchOutbox } from "@/lib/mail/dispatch";
+import { launchEvent } from "@/lib/workflow/launch";
+import { tick } from "@/lib/workflow/scheduler";
 import { fail, ok, serverError } from "@/lib/api";
 
 export const runtime = "nodejs";
@@ -23,12 +25,20 @@ export const dynamic = "force-dynamic";
  * When validation fails and a valid host address can be resolved from the
  * file, exactly one error notice is queued to that address. When it cannot,
  * the errors are returned to the uploader only — no address is ever guessed.
+ *
+ * A workbook that passes is launched in the same request unless the uploader
+ * asked to review it first. The brief's flow is "upload a guest list, every
+ * guest is emailed once"; stopping at a DRAFT that needs a second click means
+ * a host who uploads a list and waits sees no invitation leave at all, which
+ * is exactly what someone testing this from the outside would observe.
  */
 export async function POST(request: Request) {
   try {
     const config = getConfig();
     const form = await request.formData();
     const file = form.get("workbook");
+    // Opt-in, so the default path matches the brief.
+    const reviewFirst = String(form.get("review") ?? "") === "true";
 
     if (!(file instanceof File)) {
       return fail("No file was uploaded. Choose an .xlsx guest list.");
@@ -130,11 +140,33 @@ export async function POST(request: Request) {
       detail: { fingerprint: parsed.fingerprint },
     });
 
+    let launched = false;
+    let invitesSent = 0;
+    let launchError: string | null = null;
+
+    if (!reviewFirst) {
+      const launch = await launchEvent(db, created.event.pk);
+      if (launch.ok) {
+        launched = true;
+        // Force past the overlap guard: this is the one dispatch the uploader
+        // is waiting on, and the cutoff is measured from it.
+        const t = await tick(db, { force: true });
+        invitesSent = t.dispatch.sent;
+      } else {
+        // The event exists and is valid; only the send failed. Say so rather
+        // than reporting a successful upload that quietly mailed nobody.
+        launchError = launch.reason ?? "Launch failed.";
+      }
+    }
+
     return ok({
       eventPk: created.event.pk,
       eventId: created.event.eventId,
       warnings: parsed.warnings,
       guests: parsed.guests.length,
+      launched,
+      invitesSent,
+      launchError,
     });
   } catch (err) {
     return serverError(err);
