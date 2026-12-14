@@ -94,8 +94,31 @@ describe("matching a reply to this mailbox", () => {
     expect(matchAlias("host@gmail.com, friend@example.com", "host@gmail.com")).toBeNull();
   });
 
-  it("matches regardless of case or angle brackets", () => {
-    expect(matchAlias("<HOST+TOK12345@Gmail.com>", "host@gmail.com")).toBe("host+tok12345@gmail.com");
+  it("matches regardless of case, and hands back the address as sent", () => {
+    // The match is case-insensitive, but the token must survive untouched.
+    expect(matchAlias("<HOST+TOK12345@Gmail.com>", "host@gmail.com")).toBe("HOST+TOK12345@Gmail.com");
+  });
+
+  /**
+   * This shipped, and it silently broke every real reply. The matcher
+   * lowercased the whole address, so a mixed-case token reached the ingest as
+   * something no guest could own and the message was filed as
+   * unknown_recipient — invitations went out, nothing ever came back.
+   */
+  it("preserves the case of a mixed-case reply token", () => {
+    const token = "ULT7kTSuJo0G5d1SqtbmhVry";
+    const hit = matchAlias(
+      `vedanth_mudholkar+${token}@pg27.mesaschool.co`,
+      "vedanth_mudholkar@pg27.mesaschool.co",
+    );
+    expect(hit).toBe(`vedanth_mudholkar+${token}@pg27.mesaschool.co`);
+  });
+
+  it("still finds the mailbox when the domain is written in another case", () => {
+    const token = "aBcDeF12GhIjKl";
+    expect(
+      matchAlias(`Vedanth_Mudholkar+${token}@PG27.MesaSchool.co`, "vedanth_mudholkar@pg27.mesaschool.co"),
+    ).toContain(token);
   });
 
   it("reads a bare address out of a display-name header", () => {

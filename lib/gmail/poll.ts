@@ -49,7 +49,12 @@ export function bareEmail(value: string): string {
 export function matchAlias(addressHeaders: string, mailbox: string): string | null {
   const wanted = baseAddress(mailbox);
   for (const addr of addressHeaders.match(ADDRESS_RE) ?? []) {
-    const clean = addr.toLowerCase().replace(/^[<"']+|[>"',;]+$/g, "");
+    // Strip the delimiters but keep the original case. Reply tokens are
+    // case-sensitive (`ULT7kTSuJo0G5d1SqtbmhVry`), so lowercasing the address
+    // here hands the ingest a token that can never be found, and every
+    // genuine guest reply is filed as unknown_recipient. Comparison is still
+    // case-insensitive: baseAddress lowercases its own operands.
+    const clean = addr.replace(/^[<"']+|[>"',;]+$/g, "");
     if (TOKEN_RE.test(clean) && baseAddress(clean) === wanted) return clean;
   }
   return null;
