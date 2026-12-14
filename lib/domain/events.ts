@@ -147,7 +147,7 @@ export async function getWorkbookBytes(db: Db, pk: string): Promise<Buffer | nul
  * being waived.
  */
 export async function setCutoff(db: Db, pk: string, cutoffAtMs: number): Promise<void> {
-  await db.run(`UPDATE events SET cutoff_at_ms = ? WHERE pk = ?`, [cutoffAtMs, pk]);
+  await db.run(`UPDATE events SET cutoff_at_ms = ? WHERE id = ?`, [cutoffAtMs, pk]);
 }
 
 export async function markLaunched(

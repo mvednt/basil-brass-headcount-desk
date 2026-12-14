@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createSqliteDb } from "@/lib/db/sqlite-driver";
 import { migrate, type Db } from "@/lib/db";
 import { advanceClock, minutes, now, setClockTo } from "@/lib/clock";
-import { createEvent, getEvent } from "@/lib/domain/events";
+import { createEvent, getEvent, setCutoff } from "@/lib/domain/events";
 import { listGuests } from "@/lib/domain/guests";
 import { listJobs } from "@/lib/domain/jobs";
 import { listOutbox } from "@/lib/domain/mailbox";
@@ -520,5 +520,38 @@ describe("persistence and recovery", () => {
     const snapshots = await db.all(`SELECT * FROM snapshots WHERE event_pk = ?`, [scenario.eventPk]);
     expect(snapshots).toHaveLength(1);
     await db.close();
+  });
+});
+
+/**
+ * The live close path has no virtual clock to fast-forward, so it brings the
+ * event's own deadline forward instead. That SQL ran nowhere else and shipped
+ * with the wrong key column — it referenced `pk`, which the events table does
+ * not have — and every close on the live deployment failed with
+ * `column "pk" does not exist`. The whole suite stayed green because every
+ * other test closes through the virtual clock.
+ */
+describe("bringing a deadline forward", () => {
+  it("writes the new cutoff and lets the event close at it", async () => {
+    const db = await openDb(tempDbPath());
+    const event = await seedEvent(db);
+    await launchEvent(db, event.pk);
+
+    const launched = await getEvent(db, event.pk);
+    const original = launched?.cutoffAtMs ?? 0;
+    expect(original).toBeGreaterThan(T0);
+
+    const early = T0 + minutes(1);
+    await setCutoff(db, event.pk, early);
+
+    const moved = await getEvent(db, event.pk);
+    expect(moved?.cutoffAtMs).toBe(early);
+    expect(moved?.cutoffAtMs).toBeLessThan(original);
+
+    // A snapshot taken after the new cutoff is at or after its own deadline,
+    // so release check 2 passes on its own terms rather than being waived.
+    await advanceClock(db, minutes(2));
+    const result = await closeEvent(db, event.pk);
+    expect(result.status).not.toBe("CLOSE_FAILED");
   });
 });
