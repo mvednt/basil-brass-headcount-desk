@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/lib/db";
-import { advanceClock, computeNow, minutes, now, setClockRate, setClockTo } from "@/lib/clock";
+import {
+  advanceClock,
+  clockIsAdjustable,
+  computeNow,
+  getClockState,
+  minutes,
+  now,
+  setClockRate,
+  setClockTo,
+} from "@/lib/clock";
+import { resetConfigCache } from "@/lib/config";
 import { assessSla } from "@/lib/workflow/launch";
 
 describe("virtual clock", () => {
@@ -83,5 +93,55 @@ describe("two-hour SLA assessment", () => {
     });
     expect(r.atRisk).toBe(false);
     expect(r.message).toBeNull();
+  });
+});
+
+/**
+ * The failure this guards against actually shipped: a live deployment carried
+ * a virtual-clock anchor left behind by an earlier demo, so every real
+ * invitation quoted an RSVP deadline nearly a fortnight in the past.
+ */
+describe("the clock on a deployment that can send real email", () => {
+  const saved = { ...process.env };
+
+  function useRealTransport() {
+    process.env.BB_MAIL_TRANSPORT = "gmail";
+    process.env.GOOGLE_CLIENT_ID = "test-client-id";
+    process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
+    resetConfigCache();
+  }
+
+  afterEach(() => {
+    process.env = { ...saved };
+    resetConfigCache();
+  });
+
+  it("reads real time even when a stale virtual anchor is stored", async () => {
+    const db = await createTestDb();
+    // Pin the stored clock a fortnight into the past, as a demo run would.
+    const stale = Date.parse("2026-12-01T09:00:00.000Z");
+    await setClockTo(db, stale, 1);
+    expect(await now(db)).toBeLessThan(stale + 60_000);
+
+    useRealTransport();
+    const live = await now(db);
+    expect(Math.abs(live - Date.now())).toBeLessThan(5_000);
+    expect((await getClockState(db)).mode).toBe("real");
+  });
+
+  it("refuses to be moved by hand", async () => {
+    const db = await createTestDb();
+    useRealTransport();
+    expect(clockIsAdjustable()).toBe(false);
+    await expect(advanceClock(db, 60_000)).rejects.toThrow(/cannot be moved/i);
+  });
+
+  it("still allows the virtual clock in Simulation mode", async () => {
+    const db = await createTestDb();
+    expect(clockIsAdjustable()).toBe(true);
+    const base = Date.parse("2026-12-01T09:00:00.000Z");
+    await setClockTo(db, base, 0);
+    await advanceClock(db, 30 * 60_000);
+    expect(await now(db)).toBe(base + 30 * 60_000);
   });
 });

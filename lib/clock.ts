@@ -1,3 +1,4 @@
+import { getConfig } from "./config";
 import type { Db } from "./db/driver";
 import { getStates, setStates } from "./state";
 
@@ -16,6 +17,12 @@ import { getStates, setStates } from "./state";
  *
  * rate 1 (the default) tracks real time and still allows jumps forward.
  * rate 0 freezes the clock, which is what the unit tests use.
+ *
+ * The clock is a demonstration device and belongs to Simulation mode alone.
+ * A deployment that can send real email always reads real time, whatever is
+ * stored: an anchor left behind by an earlier demo would otherwise put a
+ * genuine RSVP deadline days in the past, and every invitation would quote
+ * it to a real guest.
  */
 
 export interface ClockState {
@@ -31,6 +38,8 @@ const K_ANCHOR_VIRTUAL = "clock.anchor_virtual_ms";
 const K_RATE = "clock.rate";
 
 export async function getClockState(db: Db): Promise<ClockState> {
+  if (!getConfig().isSimulation) return realClockState();
+
   const state = await getStates(db, [K_MODE, K_ANCHOR_REAL, K_ANCHOR_VIRTUAL, K_RATE]);
   const mode = state.get(K_MODE);
   const ar = state.get(K_ANCHOR_REAL);
@@ -55,6 +64,16 @@ export async function getClockState(db: Db): Promise<ClockState> {
     anchorVirtualMs: Number(av),
     rate: rate === "0" ? 0 : 1,
   };
+}
+
+function realClockState(): ClockState {
+  const real = Date.now();
+  return { mode: "real", anchorRealMs: real, anchorVirtualMs: real, rate: 1 };
+}
+
+/** True when the clock may be moved by hand. */
+export function clockIsAdjustable(): boolean {
+  return getConfig().isSimulation;
 }
 
 async function writeClockState(db: Db, s: ClockState): Promise<void> {
@@ -82,6 +101,9 @@ export async function now(db: Db): Promise<number> {
 
 /** Jumps the virtual clock forward. Returns the new virtual now. */
 export async function advanceClock(db: Db, deltaMs: number): Promise<number> {
+  if (!clockIsAdjustable()) {
+    throw new Error("The clock cannot be moved while a real mail transport is active.");
+  }
   const s = await getClockState(db);
   const virtualNow = computeNow(s);
   const next: ClockState = {

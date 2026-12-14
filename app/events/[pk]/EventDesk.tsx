@@ -234,6 +234,24 @@ export function EventDesk({ view }: { view: EventView }) {
               : "Closed. The host report and any escalations are in the email log."}
           </p>
         )}
+
+        {/*
+          On a live deployment the clock is real, so the demo panel's
+          "skip the waiting" control is gone. The host still needs a way to
+          say "I need the headcount now" — which moves the deadline to this
+          moment and records that it moved, rather than releasing a snapshot
+          before its own cutoff.
+        */}
+        {!view.config.isSimulation && view.isOpen && event.status === "LAUNCHED" && (
+          <button
+            className="bb-btn ml-auto"
+            disabled={busy !== null}
+            aria-label="Close the window now and send the final headcount"
+            onClick={() => act("close")}
+          >
+            {busy === "close" ? "Closing…" : "Close now and send the report"}
+          </button>
+        )}
       </div>
 
       {view.sla.atRisk && view.sla.message && (

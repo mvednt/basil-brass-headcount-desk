@@ -1,7 +1,7 @@
-import { advanceClock } from "@/lib/clock";
+import { advanceClock, clockIsAdjustable } from "@/lib/clock";
 import { getDb } from "@/lib/db";
 import { logAudit } from "@/lib/domain/audit";
-import { getEvent } from "@/lib/domain/events";
+import { getEvent, setCutoff } from "@/lib/domain/events";
 import { fail, ok, serverError } from "@/lib/api";
 import { launchEvent } from "@/lib/workflow/launch";
 import { closeEvent } from "@/lib/workflow/close";
@@ -48,6 +48,12 @@ export async function POST(
       }
 
       case "advance": {
+        if (!clockIsAdjustable()) {
+          return fail(
+            "The clock cannot be moved while a real mail transport is active. Real deadlines pass in real time.",
+            409,
+          );
+        }
         const minutes = Number(body.minutes ?? 0);
         if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 600) {
           return fail("Advance must be between 1 and 600 minutes.");
@@ -64,14 +70,29 @@ export async function POST(
       }
 
       case "close": {
-        // Fast-forward the virtual clock to the deadline rather than
-        // releasing early. Freezing a snapshot before its cutoff would
-        // (correctly) fail release check 2, so "close now" means "skip the
-        // waiting", not "skip the rule".
+        // "Close now" means "skip the waiting", never "skip the rule":
+        // freezing a snapshot before its own cutoff would (correctly) fail
+        // release check 2. How the waiting is skipped depends on the mode.
         if (event.cutoffAtMs !== null) {
           const current = await now(db);
           if (current < event.cutoffAtMs) {
-            await advanceClock(db, event.cutoffAtMs - current + 1);
+            if (clockIsAdjustable()) {
+              await advanceClock(db, event.cutoffAtMs - current + 1);
+            } else {
+              // Real time cannot be fast-forwarded. The host is deciding to
+              // close early, so the deadline moves to this moment and is
+              // recorded as a deliberate act rather than hidden.
+              await setCutoff(db, pk, current);
+              await logAudit(db, {
+                eventPk: pk,
+                atMs: current,
+                kind: "cutoff_brought_forward",
+                summary: `Host closed early: the deadline moved forward by ${Math.round(
+                  (event.cutoffAtMs - current) / 60_000,
+                )} minute(s) to this moment.`,
+                detail: { previousCutoffAtMs: event.cutoffAtMs, cutoffAtMs: current },
+              });
+            }
           }
         }
         const result = await closeEvent(db, pk);

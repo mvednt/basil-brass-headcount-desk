@@ -137,6 +137,19 @@ export async function getWorkbookBytes(db: Db, pk: string): Promise<Buffer | nul
  * and once written it is never recomputed — the brief requires the configured
  * guest deadline to be preserved once invitations start.
  */
+/**
+ * Brings an event's deadline forward to `cutoffAtMs`.
+ *
+ * Only used when a host closes early on a live deployment, where real time
+ * cannot be fast-forwarded the way the virtual clock can. The deadline moves
+ * to the moment the host decided, so the snapshot is still taken at or after
+ * its own cutoff and release check 2 passes on its own terms rather than
+ * being waived.
+ */
+export async function setCutoff(db: Db, pk: string, cutoffAtMs: number): Promise<void> {
+  await db.run(`UPDATE events SET cutoff_at_ms = ? WHERE pk = ?`, [cutoffAtMs, pk]);
+}
+
 export async function markLaunched(
   db: Db,
   pk: string,
