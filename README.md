@@ -73,6 +73,9 @@ window closed with all nine release checks passing; the host's final headcount a
 both delivered. A junk file and a workbook with no `Event` sheet were each rejected with `422`,
 named errors, and `guestEmailsSent: 0`.
 
+Every live run, with timestamps and the delivered text, is logged in
+[`docs/LIVE-RUN.md`](docs/LIVE-RUN.md).
+
 **Not verified** — see [Known limitations](#known-limitations) for the full list: the live
 Anthropic model path, Resend, and SMTP/Mailpit.
 
